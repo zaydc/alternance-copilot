@@ -1,4 +1,5 @@
-"""Vérifie que les deux accès du projet fonctionnent : Claude (abonnement Pro) et l'API La bonne alternance.
+"""Vérifie que les accès du projet fonctionnent : Claude (abonnement Pro), l'API La bonne alternance et,
+si elles sont configurées, l'API France Travail et l'envoi par Outlook.
 
 Lancement (depuis la racine du projet) :
     .venv\\Scripts\\python.exe scripts\\test_connexions.py
@@ -8,9 +9,14 @@ import asyncio
 import os
 import sys
 
+from pathlib import Path
+
 import httpx
 from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ResultMessage, TextBlock, query
 from dotenv import load_dotenv
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # lancé comme script : rend « src » importable
+from src import collecte, envoi, france_travail  # noqa: E402
 
 API_LBA = "https://api.apprentissage.beta.gouv.fr/api"
 CODE_POSTAL = "91270"  # Vigneux-sur-Seine
@@ -56,15 +62,32 @@ def tester_la_bonne_alternance() -> None:
         print(f"  Avertissement API : {alerte['message']}")
 
 
+def tester_france_travail() -> None:
+    offres = france_travail.rechercher(collecte.DEPARTEMENTS, collecte.CODES_ROME_FRANCE_TRAVAIL)
+    print(f"  {len(offres)} offres d'alternance dans les départements {', '.join(collecte.DEPARTEMENTS)}")
+    for offre in offres[:3]:
+        print(f"   - {offre['intitule']} | {(offre.get('entreprise') or {}).get('nom', '?')} | {offre['lieuTravail']['libelle']}")
+
+
 def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8")  # accents corrects dans la console Windows
     load_dotenv()
 
-    ok = True
-    for nom, test in [
+    tests = [
         ("Claude", lambda: asyncio.run(tester_claude())),
         ("La bonne alternance", tester_la_bonne_alternance),
-    ]:
+    ]
+    if france_travail.configure():
+        tests.append(("France Travail", tester_france_travail))
+    else:
+        print("[France Travail] identifiants absents de .env : source ignorée\n")
+    if envoi.configure():
+        tests.append(("Outlook (compte configuré, aucun envoi)", envoi.tester_connexion))
+    else:
+        print("[Outlook] OUTLOOK_ADRESSE absente de .env : envoi en un clic désactivé\n")
+
+    ok = True
+    for nom, test in tests:
         print(f"[{nom}]")
         try:
             test()
