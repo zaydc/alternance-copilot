@@ -6,3 +6,36 @@ gatherUsageStats = false
 # Accessible uniquement depuis cet ordinateur
 address = "localhost"
 port = 8501
+
+[client]
+# Pas de bouton « Deploy » ni d'options développeur ; le menu ⋮ garde le choix du thème (clair, sombre, système)
+toolbarMode = "viewer"
+
+# Thème sobre : une seule couleur d'accent, textes resserrés. Clair ou sombre selon le réglage de Windows,
+# modifiable dans le menu ⋮ › Settings (le choix est retenu par le navigateur)
+[theme]
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+baseFontSize = 15
+headingFontSizes = ["1.9rem", "1.35rem", "1.15rem", "1rem", "0.95rem", "0.9rem"]
+headingFontWeights = [700, 650, 600, 600, 600, 600]
+# Les blocs « à copier » (message, note LinkedIn) ne contiennent jamais de code : même police que le texte
+codeFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+codeFontSize = "0.9rem"
+baseRadius = "0.6rem"
+showWidgetBorder = true
+
+[theme.light]
+primaryColor = "#4f46e5"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f5f9"
+textColor = "#1c1f2a"
+borderColor = "#e2e5ee"
+linkColor = "#4338ca"
+
+[theme.dark]
+primaryColor = "#6366f1"
+backgroundColor = "#0f1117"
+secondaryBackgroundColor = "#1a1d27"
+textColor = "#e6e8ef"
+borderColor = "#2b2f3d"
+linkColor = "#a5a6fb"
