@@ -139,11 +139,28 @@ CREATE TABLE IF NOT EXISTS cv_adaptes (
     date         TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS lettres_adaptees (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    offre_id     TEXT NOT NULL,
+    chemin_pdf   TEXT NOT NULL,
+    objet        TEXT NOT NULL,
+    paragraphes  TEXT NOT NULL,     -- liste JSON, pour pouvoir régénérer le PDF sans rappeler Claude
+    date         TEXT NOT NULL
+);
+
 -- Résultats Hunter.io : une recherche coûte un crédit, on ne la refait jamais
 CREATE TABLE IF NOT EXISTS recherches_hunter (
     cle       TEXT PRIMARY KEY,  -- entreprise | type de recherche | paramètres
     resultat  TEXT NOT NULL,     -- réponse JSON de Hunter
     date      TEXT NOT NULL
+);
+
+-- Contact Hunter.io le plus pertinent à qui écrire, choisi par Claude parmi les adresses trouvées
+CREATE TABLE IF NOT EXISTS recommandations_contact (
+    entreprise_id  TEXT PRIMARY KEY,
+    email          TEXT NOT NULL,
+    raison         TEXT NOT NULL,
+    date           TEXT NOT NULL
 );
 
 -- Offres trouvées ailleurs (LinkedIn, site d'entreprise...) et collées par l'utilisateur.
@@ -165,13 +182,22 @@ CREATE TABLE IF NOT EXISTS relances (
     date_redaction  TEXT NOT NULL,
     date_envoi      TEXT  -- NULL tant que la relance n'est pas envoyée
 );
+
+-- File de préparation des candidatures spontanées (recherche web, email, CV adapté), traitée en arrière-plan
+CREATE TABLE IF NOT EXISTS preparations (
+    entreprise_id  TEXT PRIMARY KEY,
+    statut         TEXT NOT NULL,  -- en attente, en cours, prête, échec, écartée (pas pour moi : plus proposée)
+    erreur         TEXT,
+    date_demande   TEXT NOT NULL,
+    date_maj       TEXT NOT NULL
+);
 """
 
 # Ancienneté maximale d'une offre (date de publication) : au-delà, elle n'est ni notée ni affichée
 AGE_MAX_JOURS = 14
 
 COLONNES_JSON = {"codes_rome", "types_contrat", "points_forts", "points_vigilance", "sources", "emails_publics",
-                 "competences", "changements", "alertes"}
+                 "competences", "changements", "alertes", "offres_alternance", "paragraphes"}
 
 # Relances : première à J+7 après l'envoi, seconde à J+7 après la première, puis on arrête
 DELAI_RELANCE_JOURS = 7
@@ -195,7 +221,13 @@ def connecter(chemin: Path = CHEMIN_BASE) -> sqlite3.Connection:
 
 
 # Colonnes ajoutées après la création de la base : (table, colonne, type)
-COLONNES_AJOUTEES = [("offres", "exclusion", "TEXT"), ("entreprises", "exclusion", "TEXT")]
+COLONNES_AJOUTEES = [
+    ("offres", "exclusion", "TEXT"), ("entreprises", "exclusion", "TEXT"),
+    ("entreprises", "ville", "TEXT"), ("entreprises", "categorie", "TEXT"),  # catégorie : PME, ETI, GE
+    ("entreprises", "origine", "TEXT"),  # La bonne alternance ou annuaire des entreprises
+    ("emails", "offres_alternance", "TEXT"),  # liste JSON : offres publiées sur le site de l'entreprise
+    ("executions", "entreprises_preparees", "INTEGER"),
+]
 
 
 def migrer(connexion: sqlite3.Connection) -> None:
@@ -231,8 +263,10 @@ def enregistrer(connexion: sqlite3.Connection, table: str, elements: list[dict],
 
 
 def filtre_age(age_max_jours: int) -> tuple[str, str]:
-    """Condition SQL « publiée depuis au plus N jours » (julianday comprend le format ISO de l'API) et son paramètre."""
-    return "julianday(o.date_publication) >= julianday('now', ?)", f"-{min(age_max_jours, AGE_MAX_JOURS)} days"
+    """Condition SQL « publiée depuis au plus N jours » (julianday comprend le format ISO de l'API) et son paramètre.
+    Sans date de publication (JobTeaser n'en affiche pas), la date de première apparition en tient lieu."""
+    return ("julianday(COALESCE(o.date_publication, o.premiere_vue)) >= julianday('now', ?)",
+            f"-{min(age_max_jours, AGE_MAX_JOURS)} days")
 
 
 def offres_a_noter(connexion: sqlite3.Connection, profil_hash: str) -> list[sqlite3.Row]:
@@ -270,7 +304,8 @@ def classement(connexion: sqlite3.Connection, profil_hash: str, age_max_jours: i
     condition_age, age = filtre_age(age_max_jours)
     return connexion.execute(
         f"""
-        SELECT o.titre, o.entreprise, o.adresse, o.distance_km, o.url_candidature, o.date_publication, n.*
+        SELECT o.titre, o.entreprise, o.adresse, o.distance_km, o.url_candidature, o.source,
+               COALESCE(o.date_publication, o.premiere_vue) AS date_publication, n.*
         FROM notations n JOIN offres o ON o.id = n.offre_id
         WHERE n.profil_hash = ? AND o.derniere_vue = (SELECT MAX(derniere_vue) FROM offres)
           AND o.exclusion IS NULL
@@ -326,20 +361,106 @@ def offres_exclues(connexion: sqlite3.Connection, age_max_jours: int = AGE_MAX_J
     ).fetchall()
 
 
-def lister_entreprises(connexion: sqlite3.Connection, avec_salaries: bool) -> list[sqlite3.Row]:
-    """Entreprises de la dernière collecte, avec le nombre d'emails déjà générés pour chacune."""
+def lister_entreprises(connexion: sqlite3.Connection) -> list[sqlite3.Row]:
+    """Entreprises de la dernière collecte (hors écoles), avec leur avancement : emails rédigés, CV adaptés,
+    candidatures envoyées et état de la préparation automatique."""
     return connexion.execute(
         """
-        SELECT e.*, COUNT(m.id) AS nb_emails
-        FROM entreprises e LEFT JOIN emails m ON m.entreprise_id = e.id
-        WHERE e.derniere_vue = (SELECT MAX(derniere_vue) FROM entreprises)
-          AND e.exclusion IS NULL
-          AND (? = 0 OR COALESCE(e.taille, '') NOT IN ('', '0-0'))
-        GROUP BY e.id
+        SELECT e.*,
+               (SELECT COUNT(*) FROM emails m WHERE m.entreprise_id = e.id) AS nb_emails,
+               (SELECT COUNT(*) FROM cv_adaptes v WHERE v.offre_id = 'ent-' || e.id) AS nb_cv,
+               (SELECT COUNT(*) FROM candidatures c WHERE c.entreprise_id = e.id) AS nb_candidatures,
+               p.statut AS preparation, p.erreur AS erreur_preparation
+        FROM entreprises e LEFT JOIN preparations p ON p.entreprise_id = e.id
+        WHERE e.derniere_vue = (SELECT MAX(derniere_vue) FROM entreprises) AND e.exclusion IS NULL
         ORDER BY e.distance_km
-        """,
-        (int(avec_salaries),),
+        """
     ).fetchall()
+
+
+def entreprise_par_id(connexion: sqlite3.Connection, entreprise_id: str) -> sqlite3.Row | None:
+    return connexion.execute("SELECT * FROM entreprises WHERE id = ?", (entreprise_id,)).fetchone()
+
+
+def offre_par_id(connexion: sqlite3.Connection, offre_id: str) -> sqlite3.Row | None:
+    return connexion.execute("SELECT * FROM offres WHERE id = ?", (offre_id,)).fetchone()
+
+
+# ---------------------------------------------------------------- File de préparation des candidatures spontanées
+
+def demander_preparations(connexion: sqlite3.Connection, entreprise_ids: list[str]) -> None:
+    """Met ces entreprises en file (une entreprise en cours de préparation n'est pas touchée)."""
+    date = maintenant()
+    with connexion:
+        connexion.executemany(
+            """INSERT INTO preparations (entreprise_id, statut, date_demande, date_maj) VALUES (?, 'en attente', ?, ?)
+               ON CONFLICT(entreprise_id) DO UPDATE SET statut = 'en attente', erreur = NULL,
+                   date_demande = excluded.date_demande, date_maj = excluded.date_maj
+               WHERE preparations.statut != 'en cours'""",
+            [(entreprise_id, date, date) for entreprise_id in entreprise_ids],
+        )
+
+
+def prochaine_preparation(connexion: sqlite3.Connection) -> str | None:
+    ligne = connexion.execute(
+        "SELECT entreprise_id FROM preparations WHERE statut = 'en attente' ORDER BY date_demande LIMIT 1").fetchone()
+    return ligne[0] if ligne else None
+
+
+def changer_preparation(connexion: sqlite3.Connection, entreprise_id: str, statut: str, erreur: str | None = None) -> None:
+    with connexion:
+        connexion.execute("UPDATE preparations SET statut = ?, erreur = ?, date_maj = ? WHERE entreprise_id = ?",
+                          (statut, erreur, maintenant(), entreprise_id))
+
+
+def statut_preparation(connexion: sqlite3.Connection, entreprise_id: str) -> str | None:
+    ligne = connexion.execute("SELECT statut FROM preparations WHERE entreprise_id = ?", (entreprise_id,)).fetchone()
+    return ligne[0] if ligne else None
+
+
+def reprendre_preparations_interrompues(connexion: sqlite3.Connection) -> None:
+    """Préparations restées « en cours » après un arrêt brutal : remises en file."""
+    with connexion:
+        connexion.execute("UPDATE preparations SET statut = 'en attente' WHERE statut = 'en cours'")
+
+
+def ecarter_entreprises(connexion: sqlite3.Connection, entreprise_ids: list[str]) -> None:
+    """« Pas pour moi » : l'entreprise sort de la file « À envoyer » et n'est plus choisie automatiquement.
+    Une entreprise en cours de préparation n'est pas touchée."""
+    date = maintenant()
+    with connexion:
+        connexion.executemany(
+            """INSERT INTO preparations (entreprise_id, statut, date_demande, date_maj) VALUES (?, 'écartée', ?, ?)
+               ON CONFLICT(entreprise_id) DO UPDATE SET statut = 'écartée', erreur = NULL, date_maj = excluded.date_maj
+               WHERE preparations.statut != 'en cours'""",
+            [(entreprise_id, date, date) for entreprise_id in entreprise_ids],
+        )
+
+
+def retablir_entreprise(connexion: sqlite3.Connection, entreprise_id: str) -> None:
+    """Annule « écartée » : l'entreprise redevient « à contacter », ou « prête » si un email est déjà rédigé."""
+    with connexion:
+        connexion.execute("DELETE FROM preparations WHERE entreprise_id = ? AND statut = 'écartée'", (entreprise_id,))
+
+
+def preparations_du_jour(connexion: sqlite3.Connection) -> int:
+    """Préparations demandées depuis minuit (heure locale) : plafond quotidien de consommation du quota Claude."""
+    minuit = datetime.now().astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
+    return connexion.execute(
+        "SELECT COUNT(*) FROM preparations WHERE statut != 'écartée' AND date_demande >= ?",
+        (minuit.astimezone(timezone.utc).isoformat(timespec="seconds"),),
+    ).fetchone()[0]
+
+
+def etat_preparations(connexion: sqlite3.Connection) -> dict:
+    """{statut: nombre}, le nom de l'entreprise en cours et la raison d'un report (limite Claude atteinte...)."""
+    etat = dict(connexion.execute("SELECT statut, COUNT(*) FROM preparations GROUP BY statut").fetchall())
+    en_cours = connexion.execute(
+        """SELECT e.nom FROM preparations p JOIN entreprises e ON e.id = p.entreprise_id
+           WHERE p.statut = 'en cours' LIMIT 1""").fetchone()
+    reportee = connexion.execute(
+        "SELECT erreur FROM preparations WHERE statut = 'en attente' AND erreur IS NOT NULL LIMIT 1").fetchone()
+    return {**etat, "nom_en_cours": en_cours[0] if en_cours else None, "raison_attente": reportee[0] if reportee else None}
 
 
 def emails_entreprise(connexion: sqlite3.Connection, entreprise_id: str) -> list[sqlite3.Row]:
@@ -485,6 +606,10 @@ def cv_adaptes(connexion: sqlite3.Connection, offre_id: str) -> list[sqlite3.Row
     return connexion.execute("SELECT * FROM cv_adaptes WHERE offre_id = ? ORDER BY id DESC", (offre_id,)).fetchall()
 
 
+def lettres_adaptees(connexion: sqlite3.Connection, offre_id: str) -> list[sqlite3.Row]:
+    return connexion.execute("SELECT * FROM lettres_adaptees WHERE offre_id = ? ORDER BY id DESC", (offre_id,)).fetchall()
+
+
 def hunter_en_cache(connexion: sqlite3.Connection, cle: str) -> dict | None:
     ligne = connexion.execute("SELECT resultat FROM recherches_hunter WHERE cle = ?", (cle,)).fetchone()
     return json.loads(ligne["resultat"]) if ligne else None
@@ -498,6 +623,17 @@ def enregistrer_hunter(connexion: sqlite3.Connection, cle: str, resultat: dict) 
 
 def hunter_par_entreprise(connexion: sqlite3.Connection, entreprise_id: str) -> list[sqlite3.Row]:
     return connexion.execute("SELECT * FROM recherches_hunter WHERE cle LIKE ?", (f"{entreprise_id}|%",)).fetchall()
+
+
+def recommandation_contact(connexion: sqlite3.Connection, entreprise_id: str) -> sqlite3.Row | None:
+    return connexion.execute("SELECT * FROM recommandations_contact WHERE entreprise_id = ?", (entreprise_id,)).fetchone()
+
+
+def enregistrer_recommandation(connexion: sqlite3.Connection, entreprise_id: str, email: str, raison: str) -> None:
+    with connexion:
+        connexion.execute(
+            "INSERT OR REPLACE INTO recommandations_contact (entreprise_id, email, raison, date) VALUES (?, ?, ?, ?)",
+            (entreprise_id, email, raison, maintenant()))
 
 
 def enregistrer_offre_externe(connexion: sqlite3.Connection, offre: dict) -> None:

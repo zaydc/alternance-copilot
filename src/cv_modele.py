@@ -1,7 +1,8 @@
 """Modèle HTML du CV : déballage de l'export Claude Design, rendu PDF et contrôle de mise en page avec Edge.
 
 Le CV est une page HTML à mise en page fixe (A4 de 794 x 1123 px, blocs positionnés en absolu).
-On ne modifie jamais le HTML ni le CSS : seulement des textes (voir cv_adapte.py).
+On ne modifie jamais le HTML ni le CSS : seulement des textes (voir cv_adapte.py). Seule exception, à l'impression :
+les adresses web deviennent de vrais liens, sans changer le rendu.
 """
 
 import base64
@@ -14,6 +15,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from bs4 import BeautifulSoup
 from pypdf import PdfReader, PdfWriter
 
 from src.profil import DOSSIER_DATA
@@ -24,6 +26,9 @@ EMPLACEMENTS_EDGE = [
     Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
     Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
 ]
+# Adresse seule dans son étiquette : « https://github.com/zaydc », « zayd-crombez.vercel.app ».
+# Sans « https:// », elle doit être en minuscules et ne pas finir en .js : « Node.js » ou « ASP.NET » ne sont pas des liens.
+ADRESSE_WEB = re.compile(r"https?://\S+|www\.\S+|[a-z0-9-]+(\.[a-z0-9-]+)*\.(?!js\b)[a-z]{2,}(/\S*)?")
 
 
 class ErreurModele(RuntimeError):
@@ -98,10 +103,28 @@ def definir_metadonnees(chemin_pdf: Path, titre: str, auteur: str) -> None:
         redacteur.write(sortie)
 
 
+def rendre_liens_cliquables(html: str) -> str:
+    """Les adresses web affichées (portfolio, GitHub…) deviennent de vrais liens, cliquables dans le PDF.
+
+    Edge ne crée de zone cliquable que pour une balise <a> : l'export de Claude Design affiche les adresses dans
+    de simples <span>, et les lecteurs PDF ne reconnaissent d'eux-mêmes que celles écrites avec « https:// ».
+    L'étiquette devient le lien en gardant son style : le rendu ne bouge pas.
+    """
+    document = BeautifulSoup(html, "html.parser")
+    for texte in document.find_all(string=lambda s: ADRESSE_WEB.fullmatch(s.strip())):
+        etiquette, adresse = texte.parent, texte.strip()
+        if etiquette.name != "span" or etiquette.find_parent("a"):
+            continue
+        etiquette.name = "a"
+        etiquette["href"] = adresse if adresse.startswith("http") else f"https://{adresse}"
+        etiquette["style"] = "text-decoration:none;color:inherit;" + (etiquette.get("style") or "")
+    return str(document)
+
+
 def imprimer_pdf(html: str, destination: Path, titre: str | None = None, auteur: str | None = None) -> Path:
     with tempfile.TemporaryDirectory() as dossier:
         source = Path(dossier) / "cv.html"
-        source.write_text(html, encoding="utf-8")
+        source.write_text(rendre_liens_cliquables(html), encoding="utf-8")
         resultat = _edge(["--no-pdf-header-footer", "--virtual-time-budget=5000",
                           f"--print-to-pdf={destination}", source.as_uri()], Path(dossier))
     if not destination.exists():

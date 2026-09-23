@@ -26,11 +26,19 @@ class EmailPublie(BaseModel):
     verifiee: bool | None = Field(default=None, description="Ne pas remplir : vérifié ensuite par le programme")
 
 
+class OffreOuverte(BaseModel):
+    titre: str
+    url: str = Field(description="URL de l'offre, consultée")
+
+
 class EmailSpontane(BaseModel):
     ce_que_fait: str = Field(description="Activité de l'entreprise en 1 à 2 phrases, d'après les sources consultées")
     personnalise: bool = Field(description="false si aucune information fiable n'a été trouvée sur cette entreprise")
     site_web: str | None = Field(description="Site officiel de l'entreprise, null si introuvable")
     page_carrieres: str | None = Field(description="Page carrières / recrutement / contact, null si introuvable")
+    offres_alternance: list[OffreOuverte] = Field(
+        description="Offres d'alternance en informatique (développement, data, IA, systèmes) publiées en ce moment "
+                    "par l'entreprise, sur son site carrières ou sa page Welcome to the Jungle ; vide si aucune")
     emails_publics: list[EmailPublie] = Field(description="Adresses écrites telles quelles sur une page consultée")
     sources: list[str] = Field(description="URL réellement consultées")
     objet: str = Field(description="Objet d'email précis, moins de 80 caractères")
@@ -46,6 +54,9 @@ SYSTEME = """Tu aides un étudiant à écrire un email de candidature spontanée
    Relève aussi les moyens de contact PUBLIÉS par l'entreprise : page carrières ou contact, adresses email
    (recrutement@, jobs@, contact@...). Ne reporte une adresse que si elle est écrite sur une page que tu as
    consultée, avec l'URL de cette page. Ne devine et ne construis JAMAIS d'adresse (ex. prenom.nom@domaine).
+   Sur la page carrières, relève les offres d'alternance en informatique ouvertes en ce moment (titre et URL) :
+   une entreprise de plus de 50 salariés recrute souvent ses alternants par ce biais. Si l'une correspond au
+   profil, l'email peut la mentionner.
 2. Écris ensuite l'email, en français, en vouvoyant le recruteur :
    - 120 à 170 mots, sans formule creuse (« je me permets », « votre entreprise dynamique »…) ;
    - une accroche liée à un fait précis et vérifié sur l'entreprise ;
@@ -71,7 +82,8 @@ def generer_email(entreprise, profil_json: str) -> EmailSpontane:
         f"SIRET : {entreprise['siret']}\n"
         f"Adresse : {entreprise['adresse']}\n"
         f"Secteur (code NAF) : {entreprise['secteur']}\n"
-        f"Tranche d'effectif : {entreprise['taille']}\n\n"
+        f"Tranche d'effectif : {entreprise['taille']}"
+        + (f" (catégorie {entreprise['categorie']})" if entreprise["categorie"] else "") + "\n\n"
         f"## Profil du candidat\n{profil_json}"
     )
     email = generer_json(prompt, SYSTEME, EmailSpontane, outils=OUTILS_WEB)

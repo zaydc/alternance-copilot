@@ -6,6 +6,7 @@ Le reste du projet n'importe jamais le Claude Agent SDK directement : pour passe
 
 import asyncio
 import queue
+import re
 import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -43,6 +44,16 @@ NOM_SERVEUR_OUTILS = "copilot"
 
 class ErreurLLM(RuntimeError):
     pass
+
+
+# Messages du CLI quand l'abonnement est à bout (« You've hit your session limit · resets 3:20pm ») ou surchargé
+LIMITE = re.compile(r"limit|quota|overloaded|resets", re.IGNORECASE)
+
+
+def limite_atteinte(erreur: Exception) -> bool:
+    """Vrai si l'erreur vient d'une limite de l'abonnement (inutile d'insister avant qu'elle se lève), faux si
+    c'est une réponse ratée (sortie mal formée…), souvent passagère."""
+    return bool(LIMITE.search(str(erreur)))
 
 
 async def _generer_json(prompt: str, systeme: str, schema: type[BaseModel], outils: list[str],

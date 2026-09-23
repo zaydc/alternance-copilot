@@ -26,7 +26,10 @@ class CompetenceRequise(BaseModel):
 
 
 class AnalyseOffre(BaseModel):
-    competences_absentes: list[CompetenceRequise]
+    # Facultatif : pour une candidature spontanée, il n'y a souvent rien à lister, et Claude omettait alors le champ
+    # (« must have required property 'competences_absentes' »), ce qui faisait échouer toute la préparation
+    competences_absentes: list[CompetenceRequise] = Field(default_factory=list,
+                                                          description="Liste vide si rien ne manque au profil")
 
 
 class VerdictPreuve(BaseModel):

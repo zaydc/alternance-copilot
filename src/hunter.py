@@ -13,8 +13,12 @@ from contextlib import closing
 from urllib.parse import urlparse
 
 import httpx
+from pydantic import BaseModel, Field
 
 from src import stockage
+from src.assistant import PREFIXE_ENTREPRISE, contexte_cible
+from src.llm_client import generer_json
+from src.profil import charger_profil, profil_complet
 
 API_HUNTER = "https://api.hunter.io/v2"
 MENTION_RGPD = ("J'ai trouvé votre adresse professionnelle via un annuaire en ligne. "
@@ -84,10 +88,13 @@ def verifier(email: str) -> dict:
     return _en_cache(f"verifier|{email}".lower(), "email-verifier", {"email": email})
 
 
-def resultats_connus(entreprise_id: str) -> list[dict]:
-    """Adresses déjà trouvées pour cette entreprise, sans nouvel appel : [{email, score, poste, statut}]."""
-    with closing(stockage.connecter()) as connexion:
-        recherches = stockage.hunter_par_entreprise(connexion, entreprise_id)
+def resultats_connus(entreprise_id: str, connexion=None) -> list[dict]:
+    """Adresses déjà trouvées pour cette entreprise, sans nouvel appel : [{email, score, poste, statut}].
+    `connexion` : connexion déjà ouverte, pour parcourir plusieurs entreprises d'un coup."""
+    if connexion is None:
+        with closing(stockage.connecter()) as connexion:
+            return resultats_connus(entreprise_id, connexion)
+    recherches = stockage.hunter_par_entreprise(connexion, entreprise_id)
     adresses: dict[str, dict] = {}
     for recherche in recherches:
         donnees = json.loads(recherche["resultat"])
@@ -107,6 +114,34 @@ def resultats_connus(entreprise_id: str) -> list[dict]:
                 "sources": len(trouvee.get("sources") or []),
             }
     return sorted(adresses.values(), key=lambda a: -a["score"])
+
+
+class RecommandationContact(BaseModel):
+    email: str = Field(description="Une des adresses fournies, reprise exactement")
+    raison: str = Field(description="1 à 2 phrases, en tutoyant le candidat")
+
+
+SYSTEME_RECOMMANDATION = """Parmi ces contacts trouvés dans une entreprise, indique lequel contacter en priorité
+pour une candidature d'alternance en informatique (développement, data, IA).
+
+Privilégie, dans cet ordre :
+1. Un poste technique de management (CTO, directeur technique, head of engineering/product, lead dev, responsable
+   d'équipe technique) : c'est souvent lui qui décide de prendre un alternant dans son équipe.
+2. À défaut, un poste RH ou recrutement.
+3. Un dirigeant (CEO, fondateur) seulement dans une petite structure, où il gère lui-même les recrutements
+   techniques ; dans une entreprise de taille importante, évite-le (il ne lit pas les candidatures spontanées).
+Évite les postes sans lien avec la technique ou le recrutement (comptabilité, ventes, support client...) sauf s'il
+n'y a aucun autre choix. À pertinence égale, préfère un statut de vérification « valid » à « inconnu ».
+Ne recommande jamais une adresse absente de la liste fournie."""
+
+
+def recommander_contact(contacts: list[dict], entreprise_id: str) -> RecommandationContact:
+    profil, _ = charger_profil()
+    lignes = "\n".join(f"- {c['email']} | poste : {c['poste'] or 'inconnu'} | confiance {c['score']}/100 | "
+                       f"statut : {c['statut']}" for c in contacts)
+    prompt = (f"## Contacts trouvés\n{lignes}\n\n## Entreprise et profil du candidat\n"
+             f"{contexte_cible(PREFIXE_ENTREPRISE + entreprise_id)}\n\n{profil_complet(profil)}")
+    return generer_json(prompt, SYSTEME_RECOMMANDATION, RecommandationContact, effort="low")
 
 
 def format_lisible(pattern: str | None) -> str:
