@@ -80,7 +80,7 @@ Copier `.env.example` en `.env` et le remplir (seuls les deux premiers jetons so
 
 ```powershell
 .venv\Scripts\python.exe scripts\test_connexions.py   # vérifie que tout répond
-.venv\Scripts\streamlit.exe run app.py                # ou double-clic sur « Alternance Copilot.bat »
+.venv\Scripts\python.exe -m streamlit run app.py      # ou double-clic sur « Alternance Copilot.bat »
 ```
 
 La collecte automatique s'active avec `Activer la collecte automatique.bat`.

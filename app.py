@@ -1,7 +1,7 @@
 """Interface web locale d'Alternance Copilot.
 
 Lancement : double-cliquer sur « Alternance Copilot.bat », ou depuis la racine du projet :
-    .venv\\Scripts\\streamlit.exe run app.py
+    .venv\\Scripts\\python.exe -m streamlit run app.py
 
 Les pages sont dans interface/ ; ce fichier ne fait que les assembler et lancer ce qui doit tourner à l'ouverture.
 """
