@@ -5,6 +5,7 @@ dans data/alternance.db.
     .venv\\Scripts\\python.exe scripts\\test_interface.py
 """
 
+import contextlib
 import json
 import os
 import shutil
@@ -43,6 +44,7 @@ preparation.lancer_en_arriere_plan = lambda: lancements.append(1)
 automatisation.executer = lambda **kwargs: {}
 automatisation.tache_planifiee_active = lambda: True
 envoi.envoyer = lambda *args, **kwargs: envois.append((args, kwargs))
+envoi.outlook_ouvert = contextlib.nullcontext
 contacts.dirigeants = lambda siret: [{"nom": "Martin", "prenoms": "Olivier", "qualite": "Président"}]
 hunter.quota = lambda: {"recherches": 5, "verifications": 10}
 prospeo.quota = lambda: {"credits": 50}

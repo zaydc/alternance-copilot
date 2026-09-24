@@ -319,7 +319,7 @@ def confirmation_groupe(choisis: list[dict]) -> None:
 def envoyer_groupe(choisis: list[dict]) -> None:
     """Envoie les emails un par un par Outlook et enregistre chaque candidature ; un échec n'arrête pas les suivants."""
     envoyes, echecs = [], []
-    with st.status(f"Envoi de {pluriel(len(choisis), 'email')}…", expanded=True) as statut:
+    with st.status(f"Envoi de {pluriel(len(choisis), 'email')}…", expanded=True) as statut, envoi.outlook_ouvert():
         for rang, d in enumerate(choisis):
             nom, destinataire = d["entreprise"]["nom"], d["adresses"][0]["adresse"]
             if deja_envoyee(d, destinataire):
