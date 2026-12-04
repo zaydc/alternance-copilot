@@ -1,0 +1,41 @@
+{
+  "name": "alternance-copilot-frontend",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently --names api,web --prefix-colors blue,magenta --kill-others \"npm:dev:api\" \"npm:dev:web\"",
+    "dev:api": "cd .. && uv run python -m uvicorn api.main:app --reload --reload-dir api --reload-dir src",
+    "dev:web": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b",
+    "lint": "oxlint",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "verifier": "npm run typecheck && npm run lint && npm run format:check && npm run test",
+    "api:types": "npx --yes -p openapi-typescript@7.13.0 -p typescript@5.9 openapi-typescript http://127.0.0.1:8000/api/openapi.json -o src/schema-api.d.ts"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "concurrently": "^10.1.0",
+    "jsdom": "^31.0.1",
+    "oxlint": "^1.94.0",
+    "prettier": "^3.10.2",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}

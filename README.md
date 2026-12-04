@@ -50,27 +50,41 @@ candidature spontanée devient le meilleur levier, à condition d'en envoyer bea
                   interface Streamlit (locale)  ──►  envoi par Outlook
 ```
 
-**Stack :** Python 3.12, Streamlit, SQLite, Claude Agent SDK (Sonnet), Pydantic, httpx et BeautifulSoup, Outlook
-(COM) pour l'envoi, Microsoft Edge sans fenêtre pour les PDF.
+**Stack :** Python 3.12 (uv), SQLite, Claude Agent SDK (Sonnet), Pydantic, httpx et BeautifulSoup, Outlook (COM)
+pour l'envoi, Microsoft Edge sans fenêtre pour les PDF. Interface Streamlit, en cours de remplacement par React +
+TypeScript (Vite) au-dessus d'une API FastAPI.
 
 ```
-app.py          point d'entrée : assemble les pages
-interface/      une page par fichier (À envoyer, Entreprises, Offres, Suivi, Entretien, CV et lettre, Profil)
-src/            collecte, notation, candidatures, CV et lettre, envoi, automatisation, stockage
-scripts/        vérification des connexions, test de l'interface, tâche planifiée
+src/                cœur métier, indépendant de l'interface
+  config.py         chemins partagés (data/, .env, base)
+  automatisation.py tâche planifiée du matin
+  bd/               base SQLite : schema.sql et requêtes rangées par table
+  ia/               client Claude, assistant d'entretien
+  candidat/         profil extrait du CV, compétences confirmées
+  offres/           collecte (toutes sources) et notation
+  candidatures/     cible, email, préparation en arrière-plan, envoi Outlook, relances
+  destinataires/    contacts publiés, Hunter.io, Prospeo
+  documents/        CV adapté et lettre de motivation
+api/                API FastAPI (une route par domaine) pour l'interface React
+frontend/           interface React + TypeScript (Vite)
+app.py, interface/  interface Streamlit, une page par fichier (à retirer après la migration)
+tests/              tests de l'API (pytest)
+scripts/            vérification des connexions, test de l'interface Streamlit, tâche planifiée
 ```
 
-`src/llm_client.py` est le seul module qui connaît le SDK de Claude : changer de fournisseur ne toucherait que lui.
+`src/ia/llm_client.py` est le seul module qui connaît le SDK de Claude : changer de fournisseur ne toucherait que lui.
+Tout le SQL passe par `src/bd/` : `from src import bd`, puis `bd.lister_entreprises(c)`.
 
 ## Installation
 
-Il faut Windows, Python 3.12, un abonnement Claude Pro et un jeton de l'API La bonne alternance.
+Il faut Windows, [uv](https://docs.astral.sh/uv/) (il installe lui-même Python 3.12), Node.js, un abonnement
+Claude Pro et un jeton de l'API La bonne alternance.
 
 ```powershell
 git clone https://github.com/zaydc/alternance-copilot.git
 cd alternance-copilot
-py -3.12 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
+uv sync                                     # crée .venv avec les versions exactes de uv.lock
+npm install --prefix frontend
 
 irm https://claude.ai/install.ps1 | iex    # CLI Claude
 claude setup-token                          # jeton d'abonnement
@@ -79,11 +93,27 @@ claude setup-token                          # jeton d'abonnement
 Copier `.env.example` en `.env` et le remplir (seuls les deux premiers jetons sont obligatoires), puis :
 
 ```powershell
-.venv\Scripts\python.exe scripts\test_connexions.py   # vérifie que tout répond
-.venv\Scripts\python.exe -m streamlit run app.py      # ou double-clic sur « Alternance Copilot.bat »
+uv run python scripts\test_connexions.py    # vérifie que tout répond
+uv run python -m streamlit run app.py       # ou double-clic sur « Alternance Copilot.bat »
 ```
 
 La collecte automatique s'active avec `Activer la collecte automatique.bat`.
+
+## Développement
+
+```powershell
+cd frontend
+npm run dev          # API sur 127.0.0.1:8000 et interface sur localhost:5173, rechargées à chaque modification
+npm run api:types    # API lancée : régénère src/schema-api.d.ts (types TypeScript des réponses de l'API)
+npm run verifier     # types, lint, formatage et tests du frontend
+```
+
+Vite transmet à l'API toute requête qui commence par `/api` : côté React, `fetch('/api/compteurs')` suffit.
+La documentation interactive de l'API est sur http://127.0.0.1:8000/api/docs.
+
+Côté Python, depuis la racine : `uv run pytest` (tests), `uv run ruff check .` (lint), `uv run ruff format`
+(formatage du nouveau code). Une dépendance s'ajoute avec `uv add` (ou `uv add --dev` pour un outil), jamais à la
+main dans `pyproject.toml` sans `uv lock`.
 
 ## Choix techniques
 
@@ -113,10 +143,12 @@ La collecte automatique s'active avec `Activer la collecte automatique.bat`.
 - `.env`, le CV, la base et les documents générés sont dans `data/`, exclu de Git.
 - Le profil envoyé à Claude ne contient ni nom, ni email, ni téléphone : ils sont ajoutés localement (signature,
   en-tête de la lettre, nom du fichier).
-- Le serveur Streamlit n'écoute que sur `localhost`.
+- Les serveurs (Streamlit, API, Vite) n'écoutent que sur cet ordinateur.
 
 ## Tests
 
+- `uv run pytest` teste l'API sur une base vide et temporaire ; `npm run test` (dans `frontend/`) teste l'interface
+  React.
 - `scripts\test_connexions.py` vérifie que Claude et les API répondent.
 - `scripts\test_interface.py` parcourt l'interface sans navigateur (`streamlit.testing`) sur une copie de la base :
   enchaîner, envoyer, envoi groupé, écarter, chaque outil et chaque page. Claude, Outlook et les API payantes y
