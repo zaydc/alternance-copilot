@@ -1,5 +1,7 @@
 # Alternance Copilot
 
+[![CI](https://github.com/zaydc/alternance-copilot/actions/workflows/ci.yml/badge.svg)](https://github.com/zaydc/alternance-copilot/actions/workflows/ci.yml)
+
 Une application locale qui automatise ma recherche d'alternance en développement : elle collecte les offres, les
 note par rapport à mon CV, prépare des candidatures spontanées (recherche sur l'entreprise, email, CV adapté), les
 envoie depuis mon adresse universitaire et suit les relances.
@@ -149,6 +151,8 @@ main dans `pyproject.toml` sans `uv lock`.
 
 - `uv run pytest` teste l'API sur une base vide et temporaire ; `npm run test` (dans `frontend/`) teste l'interface
   React.
+- À chaque push sur `main` et à chaque pull request, GitHub Actions relance ces vérifications : lint, formatage et
+  tests du backend sous Windows, `npm run verifier` pour le frontend.
 - `scripts\test_connexions.py` vérifie que Claude et les API répondent.
 - `scripts\test_interface.py` parcourt l'interface sans navigateur (`streamlit.testing`) sur une copie de la base :
   enchaîner, envoyer, envoi groupé, écarter, chaque outil et chaque page. Claude, Outlook et les API payantes y
