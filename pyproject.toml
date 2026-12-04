@@ -1,0 +1,49 @@
+[project]
+name = "alternance-copilot"
+version = "0.1.0"
+description = "Application locale qui automatise une recherche d'alternance : collecte, notation, candidatures, suivi."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "beautifulsoup4==4.15.0",
+    "claude-agent-sdk==0.2.154",
+    "fastapi>=0.165.1",
+    "httpx==0.28.1",
+    "pydantic==2.13.5",
+    "pypdf==6.19.0",
+    "python-dotenv==1.2.3",
+    "python-multipart>=0.0.34",
+    "pywin32==312; sys_platform == 'win32'",
+    # Ancienne interface (app.py, interface/) : à retirer une fois la migration vers React terminée
+    "streamlit==1.64.0",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.uv]
+# Application, pas une bibliothèque : uv installe les dépendances sans empaqueter le projet
+package = false
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/W : style PEP 8, F : erreurs (imports et variables inutilisés), I : ordre des imports, B : pièges courants,
+# UP : syntaxe moderne
+select = ["E", "W", "F", "I", "B", "UP"]
+# Longueur de ligne : 120 visé, mais du code existant dépasse ; `ruff format` s'en charge pour le nouveau code
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["E402"]           # les scripts règlent sys.path et l'environnement avant d'importer src
+"src/bd/__init__.py" = ["F401"]  # ré-exporte les fonctions des modules de bd : c'est son rôle
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]  # rend api/ et src/ importables depuis tests/

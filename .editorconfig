@@ -1,0 +1,19 @@
+# Réglages communs aux éditeurs (VS Code : extension EditorConfig)
+root = true
+
+[*]
+charset = utf-8
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{py,toml}]
+indent_style = space
+indent_size = 4
+
+[*.{ts,tsx,js,json,css,html,yml,yaml}]
+indent_style = space
+indent_size = 2
+
+# Pas d'accents dans les .bat : cmd.exe ne les lit pas en UTF-8. Fins de ligne Windows obligatoires.
+[*.bat]
+end_of_line = crlf
