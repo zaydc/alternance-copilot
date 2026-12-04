@@ -16,13 +16,25 @@ from pathlib import Path
 
 import streamlit as st
 
-from interface.commun import (aller_a, aujourd_hui, completer_stock, connexion, date_lisible, entete,
-                              libelle_effectif, pluriel, profil_requis)
+from interface.commun import (
+    aller_a,
+    aujourd_hui,
+    completer_stock,
+    connexion,
+    date_lisible,
+    entete,
+    libelle_effectif,
+    pluriel,
+    profil_requis,
+)
 from interface.cv import afficher_cv_adapte, afficher_lettre, generer_lettre
-from src import (assistant, candidature, collecte, contacts, cv_adapte, cv_modele, envoi, hunter, lettre,
-                 preparation, prospeo, stockage)
-from src.llm_client import ErreurLLM
-from src.profil import CHEMIN_CV, profil_en_cache
+from src import bd
+from src.candidat.profil import CHEMIN_CV, profil_en_cache
+from src.candidatures import candidature, cibles, envoi, preparation
+from src.destinataires import contacts, hunter, prospeo
+from src.documents import cv_adapte, cv_modele, lettre
+from src.ia.llm_client import ErreurLLM
+from src.offres import collecte
 
 ADRESSE_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[a-z]{2,}", re.IGNORECASE)
 SALUTATION_GENERIQUE = re.compile(r"^\s*Madame\s*,\s*Monsieur\s*,?", re.IGNORECASE)
@@ -48,10 +60,10 @@ CANAUX_HORS_APP = {
 
 def dossier(c, entreprise) -> dict:
     """Tout ce qu'il faut pour candidater : dernier email rédigé, adresses classées, canal conseillé."""
-    emails = stockage.emails_entreprise(c, entreprise["id"])
+    emails = bd.emails_entreprise(c, entreprise["id"])
     email = emails[0] if emails else None
     trouvees = hunter.resultats_connus(entreprise["id"], c)
-    recommandation = stockage.recommandation_contact(c, entreprise["id"])
+    recommandation = bd.recommandation_contact(c, entreprise["id"])
     adresses = contacts.adresses_classees(json.loads(email["emails_publics"]) if email else [], trouvees,
                                           recommandation["email"] if recommandation else None)
     # Une adresse sûre d'abord ; sinon le site plutôt qu'une adresse douteuse ; sinon l'adresse douteuse, à choisir
@@ -67,7 +79,7 @@ def dossier(c, entreprise) -> dict:
 
 def charger_file() -> list[dict]:
     with connexion() as c:
-        return [dossier(c, e) for e in stockage.lister_entreprises(c) if preparation.a_envoyer(e)]
+        return [dossier(c, e) for e in bd.lister_entreprises(c) if preparation.a_envoyer(e)]
 
 
 def ordonner(file: list[dict]) -> list[dict]:
@@ -95,9 +107,9 @@ def personnaliser_salutation(corps: str, nom: str | None) -> str:
 
 def cv_a_joindre(entreprise) -> tuple[Path, str, bool] | None:
     """(fichier, nom de la pièce jointe, adapté ?) : le CV adapté à l'entreprise s'il existe, sinon le CV du profil."""
-    cible = assistant.PREFIXE_ENTREPRISE + entreprise["id"]
+    cible = cibles.PREFIXE_ENTREPRISE + entreprise["id"]
     with connexion() as c:
-        versions = stockage.cv_adaptes(c, cible)
+        versions = bd.cv_adaptes(c, cible)
     if versions and Path(versions[0]["chemin_pdf"]).exists():
         return Path(versions[0]["chemin_pdf"]), cv_adapte.nom_fichier(cible, entreprise["nom"]), True
     if CHEMIN_CV.exists():
@@ -110,7 +122,7 @@ def cv_a_joindre(entreprise) -> tuple[Path, str, bool] | None:
 def inscrire(d: dict, canal: str, destinataire: str) -> None:
     """Entre la candidature dans le suivi : c'est ce qui déclenche la relance à J+7."""
     with connexion() as c:
-        stockage.enregistrer_candidature(c, {
+        bd.enregistrer_candidature(c, {
             "entreprise_id": d["entreprise"]["id"], "email_id": d["email"]["id"] if d["email"] else None,
             "nom": d["entreprise"]["nom"], "destinataire": destinataire, "canal": canal})
 
@@ -118,14 +130,14 @@ def inscrire(d: dict, canal: str, destinataire: str) -> None:
 def deja_envoyee(d: dict, destinataire: str):
     """Candidature déjà enregistrée pour cette adresse (on n'écrit jamais deux fois à la même personne), ou None."""
     with connexion() as c:
-        return next((x for x in stockage.candidatures(c, entreprise_id=d["entreprise"]["id"])
+        return next((x for x in bd.candidatures(c, entreprise_id=d["entreprise"]["id"])
                      if x["destinataire"] == destinataire), None)
 
 
 def enregistrer(d: dict, canal: str, destinataire: str, message: str, dans_la_file: bool) -> None:
     """Entre la candidature dans le suivi et, dans la file, passe à la suivante."""
     inscrire(d, canal, destinataire)
-    st.toast(f"{message} · relance proposée dans {stockage.DELAI_RELANCE_JOURS} jours", icon=":material/check_circle:")
+    st.toast(f"{message} · relance proposée dans {bd.DELAI_RELANCE_JOURS} jours", icon=":material/check_circle:")
     if dans_la_file:
         st.session_state.pop("courante", None)
         completer_stock()
@@ -159,7 +171,7 @@ def passer(entreprise_id: str) -> None:
 
 def ecarter(entreprise_ids: list[str], dans_la_file: bool = False) -> None:
     with connexion() as c:
-        stockage.ecarter_entreprises(c, entreprise_ids)
+        bd.ecarter_entreprises(c, entreprise_ids)
     st.toast(f"{pluriel(len(entreprise_ids), 'entreprise')} écartée(s) : plus proposée(s)", icon=":material/block:")
     if dans_la_file:
         st.session_state.pop("courante", None)
@@ -168,7 +180,7 @@ def ecarter(entreprise_ids: list[str], dans_la_file: bool = False) -> None:
 
 def mettre_en_preparation(entreprise_ids: list[str]) -> None:
     with connexion() as c:
-        stockage.demander_preparations(c, entreprise_ids)
+        bd.demander_preparations(c, entreprise_ids)
     preparation.lancer_en_arriere_plan()
     st.session_state.version_tableau = st.session_state.get("version_tableau", 0) + 1  # vide la sélection
     st.toast(f"{pluriel(len(entreprise_ids), 'entreprise')} en préparation : ≈ 1 min 30 chacune, en arrière-plan",
@@ -193,9 +205,9 @@ def page_a_envoyer() -> None:
         return
     file = ordonner(charger_file())
     with connexion() as c:
-        etat = stockage.etat_preparations(c)
-        envoyees = sum(aujourd_hui(x["date_envoi"]) for x in stockage.candidatures(c))
-        relances = len(stockage.candidatures_a_relancer(c))
+        etat = bd.etat_preparations(c)
+        envoyees = sum(aujourd_hui(x["date_envoi"]) for x in bd.candidatures(c))
+        relances = len(bd.candidatures_a_relancer(c))
 
     with st.container(horizontal=True, vertical_alignment="center"):
         st.markdown(f"**{len(file)}** prête{'s' if len(file) > 1 else ''} · "
@@ -211,7 +223,7 @@ def page_a_envoyer() -> None:
     if bilan := st.session_state.pop("bilan_groupe", None):
         if bilan["envoyes"]:
             st.success(f"{pluriel(len(bilan['envoyes']), 'email envoyé', 'emails envoyés')} : "
-                       f"{', '.join(bilan['envoyes'])} · relances proposées dans {stockage.DELAI_RELANCE_JOURS} jours",
+                       f"{', '.join(bilan['envoyes'])} · relances proposées dans {bd.DELAI_RELANCE_JOURS} jours",
                        icon=":material/check_circle:")
         for echec in bilan["echecs"]:
             st.error(echec)
@@ -349,7 +361,7 @@ def envoyer_groupe(choisis: list[dict]) -> None:
 def suivi_preparation(file_affichee: bool) -> None:
     """Avancement de la préparation en arrière-plan, rafraîchi toutes les 10 s tant qu'elle travaille."""
     with connexion() as c:
-        etat = stockage.etat_preparations(c)
+        etat = bd.etat_preparations(c)
     en_attente = etat.get("en attente", 0)
     if etat.get("en cours"):
         st.caption(f":material/progress_activity: Claude prépare **{etat['nom_en_cours']}** (recherche, email, "
@@ -378,7 +390,7 @@ def carte(d: dict, dans_la_file: bool) -> None:
     """Une entreprise et tout ce qu'il faut pour lui écrire, selon où elle en est."""
     entreprise, email = d["entreprise"], d["email"]
     with connexion() as c:
-        envoyees = stockage.candidatures(c, entreprise_id=entreprise["id"])
+        envoyees = bd.candidatures(c, entreprise_id=entreprise["id"])
     with st.container(border=True):
         en_tete(d)
         for envoyee in envoyees:
@@ -388,7 +400,7 @@ def carte(d: dict, dans_la_file: bool) -> None:
             st.info("Écartée : elle n'est plus proposée.", icon=":material/block:")
             if st.button("La remettre dans la liste", key=f"retablir-{entreprise['id']}"):
                 with connexion() as c:
-                    stockage.retablir_entreprise(c, entreprise["id"])
+                    bd.retablir_entreprise(c, entreprise["id"])
                 st.rerun()
         elif entreprise["preparation"] in ("en attente", "en cours"):
             st.fragment(attente_preparation, run_every=10)(entreprise["id"])
@@ -417,7 +429,7 @@ def en_tete(d: dict) -> None:
 
 def attente_preparation(entreprise_id: str) -> None:
     with connexion() as c:
-        statut = stockage.statut_preparation(c, entreprise_id)
+        statut = bd.statut_preparation(c, entreprise_id)
     if statut not in ("en attente", "en cours"):
         st.rerun(scope="app")
     st.info("Claude prépare cette candidature (recherche, email, CV adapté)…" if statut == "en cours"
@@ -606,9 +618,9 @@ def actions_site(d: dict, dans_la_file: bool) -> None:
 
 def lettre_du_site(d: dict) -> None:
     """Lettre de motivation, que certains formulaires demandent : téléchargement, ou rédaction à la demande."""
-    cible = assistant.PREFIXE_ENTREPRISE + d["entreprise"]["id"]
+    cible = cibles.PREFIXE_ENTREPRISE + d["entreprise"]["id"]
     with connexion() as c:
-        versions = stockage.lettres_adaptees(c, cible)
+        versions = bd.lettres_adaptees(c, cible)
     if versions and Path(versions[0]["chemin_pdf"]).exists():
         nom = lettre.nom_fichier(cible, d["entreprise"]["nom"])
         st.download_button("Lettre de motivation", Path(versions[0]["chemin_pdf"]).read_bytes(), file_name=nom,
@@ -716,7 +728,7 @@ def recommandation(d: dict) -> None:
     """Parmi plusieurs contacts trouvés, celui que Claude recommande (mis en cache)."""
     entreprise, trouvees = d["entreprise"], d["trouvees"]
     with connexion() as c:
-        reco = stockage.recommandation_contact(c, entreprise["id"])
+        reco = bd.recommandation_contact(c, entreprise["id"])
     if reco and reco["email"] in {t["email"] for t in trouvees}:
         st.success(f"**Recommandé : {reco['email']}** — {reco['raison']}", icon=":material/recommend:")
         return
@@ -726,7 +738,7 @@ def recommandation(d: dict) -> None:
             try:
                 choix = hunter.recommander_contact(trouvees, entreprise["id"])
                 with connexion() as c:
-                    stockage.enregistrer_recommandation(c, entreprise["id"], choix.email, choix.raison)
+                    bd.enregistrer_recommandation(c, entreprise["id"], choix.email, choix.raison)
                 st.rerun()
             except ErreurLLM as erreur:
                 st.error(str(erreur))
@@ -828,9 +840,9 @@ def outil_linkedin(d: dict) -> None:
 
 
 def outil_lettre(d: dict) -> None:
-    cible = assistant.PREFIXE_ENTREPRISE + d["entreprise"]["id"]
+    cible = cibles.PREFIXE_ENTREPRISE + d["entreprise"]["id"]
     with connexion() as c:
-        versions = stockage.lettres_adaptees(c, cible)
+        versions = bd.lettres_adaptees(c, cible)
     if st.button("Regénérer la lettre" if versions else "Rédiger la lettre de motivation", key=f"lettre-{cible}",
                  icon=":material/edit_document:", help="≈ 20 à 40 s : rédaction par Claude, mise en page, PDF d'une page"):
         generer_lettre(cible)
@@ -848,12 +860,12 @@ def outil_lettre(d: dict) -> None:
 
 def outil_cv(d: dict) -> None:
     entreprise = d["entreprise"]
-    cible = assistant.PREFIXE_ENTREPRISE + entreprise["id"]
+    cible = cibles.PREFIXE_ENTREPRISE + entreprise["id"]
     if not cv_modele.CHEMIN_MODELE.exists():
         st.warning("Il manque le **modèle HTML** de ton CV (page **Profil**).")
         return
     with connexion() as c:
-        versions = stockage.cv_adaptes(c, cible)
+        versions = bd.cv_adaptes(c, cible)
     if st.button("Regénérer le CV" if versions else "Adapter mon CV à cette entreprise", key=f"cv-{entreprise['id']}",
                  icon=":material/auto_awesome:", help="≈ 1 min : Claude réécrit les textes, la mise en page est vérifiée"):
         with st.status("Adaptation du CV…", expanded=True) as statut:
@@ -936,7 +948,7 @@ def page_entreprises() -> None:
     entete("Entreprises", "Entreprises du numérique à 30 km ou moins (La bonne alternance et annuaire officiel, "
                           "écoles et CFA exclus). Sélectionne celles que Claude doit préparer.")
     with connexion() as c:
-        toutes = stockage.lister_entreprises(c)
+        toutes = bd.lister_entreprises(c)
     if not toutes:
         st.info("Aucune entreprise : lance une collecte (page **Profil**, onglet Automatisation).")
         return
@@ -1010,7 +1022,7 @@ def fiche(entreprise_id: str) -> None:
     st.button("Retour à la liste", icon=":material/arrow_back:", type="tertiary",
               on_click=lambda: st.session_state.pop("fiche", None))
     with connexion() as c:
-        entreprise = next((e for e in stockage.lister_entreprises(c) if e["id"] == entreprise_id), None)
+        entreprise = next((e for e in bd.lister_entreprises(c) if e["id"] == entreprise_id), None)
         d = dossier(c, entreprise) if entreprise else None
     if d is None:
         st.session_state.pop("fiche", None)

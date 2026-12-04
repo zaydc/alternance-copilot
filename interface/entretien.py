@@ -3,8 +3,9 @@
 import streamlit as st
 
 from interface.commun import connexion, entete, profil_requis
-from src import assistant, stockage
-from src.llm_client import ErreurLLM
+from src import bd
+from src.ia import assistant
+from src.ia.llm_client import ErreurLLM
 
 LIBELLES_OUTILS = {
     "mon_profil": "Lecture de ton profil", "chercher_offres": "Recherche dans les offres",
@@ -24,18 +25,18 @@ def cibles_possibles() -> dict[str, str | None]:
     """Libellé affiché → description de la cible transmise à l'assistant."""
     options: dict[str, str | None] = {"Aucune cible (discussion libre)": None}
     with connexion() as c:
-        for cand in stockage.candidatures(c):
+        for cand in bd.candidatures(c):
             reference = f"offre id={cand['offre_id']}" if cand["offre_id"] else "candidature spontanée"
             options[f"{cand['nom']} · candidature envoyée"] = (f"{cand['nom']} ({reference}, envoyée le "
                                                                f"{cand['date_envoi'][:10]}, statut {cand['statut']})")
-        for offre in stockage.offres_externes(c):
+        for offre in bd.offres_externes(c):
             options[f"{offre['titre'][:70]} · offre collée"] = (f"Offre id={offre['id']} : {offre['titre']} "
                                                    f"({offre['entreprise'] or 'entreprise non précisée'}, offre collée par le candidat)")
-        for offre in stockage.offres_actives(c):
+        for offre in bd.offres_actives(c):
             score = f" · {offre['score']}/100" if offre["score"] is not None else ""
             options.setdefault(f"{offre['titre'][:70]}{score}",
                                f"Offre id={offre['id']} : {offre['titre']} ({offre['entreprise'] or 'entreprise non communiquée'})")
-        for entreprise in stockage.entreprises_recherchees(c):
+        for entreprise in bd.entreprises_recherchees(c):
             options.setdefault(f"{entreprise['nom']} · candidature spontanée", f"Entreprise {entreprise['nom']} (candidature spontanée)")
     return options
 

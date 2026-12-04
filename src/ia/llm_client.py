@@ -10,7 +10,6 @@ import re
 import threading
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from pathlib import Path
 
 from claude_agent_sdk import (
     AssistantMessage,
@@ -25,6 +24,8 @@ from claude_agent_sdk import (
 )
 from pydantic import BaseModel
 
+from src.config import DOSSIER_DATA
+
 # « sonnet » plutôt qu'« opus » : largement suffisant pour de l'extraction et de la notation,
 # et consomme moins les limites de l'abonnement Pro (partagées avec claude.ai)
 MODELE = "sonnet"
@@ -38,7 +39,7 @@ DERNIER_USAGE: dict = {}
 OUTILS_WEB = ["WebSearch", "WebFetch"]
 
 # Dossier de travail des conversations : l'historique des sessions est rangé à part de celui du projet
-DOSSIER_SESSIONS = Path(__file__).resolve().parent.parent / "data" / "sessions"
+DOSSIER_SESSIONS = DOSSIER_DATA / "sessions"
 NOM_SERVEUR_OUTILS = "copilot"
 
 

@@ -11,13 +11,16 @@ import logging
 import subprocess
 import sys
 from contextlib import closing
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from dotenv import load_dotenv
 
-from src import collecte, notation, preparation, relance, stockage
-from src.llm_client import ErreurLLM
-from src.profil import DOSSIER_DATA, profil_en_cache
+from src import bd
+from src.candidat.profil import profil_en_cache
+from src.candidatures import preparation, relance
+from src.config import CHEMIN_ENV, DOSSIER_DATA
+from src.ia.llm_client import ErreurLLM
+from src.offres import collecte, notation
 
 # La collecte est gratuite (API) : tous les jours. La notation consomme le quota Claude : lundi, mercredi, vendredi.
 JOURS_NOTATION = {0: "lundi", 2: "mercredi", 4: "vendredi"}
@@ -47,7 +50,7 @@ def notation_prevue(derniere_notation: str | None, maintenant: datetime, forcer:
 
 def preparer_candidatures() -> int | None:
     """Complète le stock de candidatures prêtes et traite la file. None si un autre processus s'en occupe déjà."""
-    with closing(stockage.connecter()) as c:
+    with closing(bd.connecter()) as c:
         preparation.completer_stock(c)
     return preparation.traiter(limite=PREPARATIONS_MAX_TACHE, progression=journal.info)
 
@@ -56,9 +59,9 @@ def rediger_relances() -> int:
     """Rédige d'avance les relances dues des candidatures envoyées par email : il ne reste qu'à les relire et les
     envoyer. Peu coûteux (effort bas, aucun outil). Les autres canaux (formulaire...) restent rédigés sur demande."""
     redigees = 0
-    with closing(stockage.connecter()) as c:
-        for candidature in stockage.candidatures_a_relancer(c):
-            if candidature["canal"] == "email" and stockage.relance_en_attente(c, candidature["id"]) is None:
+    with closing(bd.connecter()) as c:
+        for candidature in bd.candidatures_a_relancer(c):
+            if candidature["canal"] == "email" and bd.relance_en_attente(c, candidature["id"]) is None:
                 relance.rediger_relance(c, candidature)
                 redigees += 1
     return redigees
@@ -73,8 +76,8 @@ def executer(origine: str = "planifiée", forcer_notation: bool = False, avec_no
 
     try:
         resultat = collecte.collecter()
-        with closing(stockage.connecter()) as c:
-            bilan["nouvelles_offres"] = stockage.nouvelles_offres_visibles(c, resultat["date"])
+        with closing(bd.connecter()) as c:
+            bilan["nouvelles_offres"] = bd.nouvelles_offres_visibles(c, resultat["date"])
         journal.info("Collecte : %s offres dont %s via France Travail et %s via les sites d'emploi %s, "
                      "%s nouvelles (hors écoles)", resultat["offres"], resultat["offres_france_travail"],
                      resultat["offres_sites"], resultat["offres_par_site"], bilan["nouvelles_offres"])
@@ -84,8 +87,8 @@ def executer(origine: str = "planifiée", forcer_notation: bool = False, avec_no
         bilan["erreur"] = f"Collecte : {erreur}"
         journal.exception("Échec de la collecte")
 
-    with closing(stockage.connecter()) as c:
-        prevue = avec_notation and notation_prevue(stockage.derniere_notation(c), datetime.now(timezone.utc), forcer_notation)
+    with closing(bd.connecter()) as c:
+        prevue = avec_notation and notation_prevue(bd.derniere_notation(c), datetime.now(UTC), forcer_notation)
     if prevue and profil_en_cache():
         try:
             bilan["offres_notees"] = notation.noter_offres(progression=journal.info)
@@ -103,8 +106,8 @@ def executer(origine: str = "planifiée", forcer_notation: bool = False, avec_no
         bilan["entreprises_preparees"] = preparer_candidatures()
         journal.info("Candidatures spontanées préparées : %s", bilan["entreprises_preparees"])
 
-    with closing(stockage.connecter()) as c:
-        stockage.enregistrer_execution(c, bilan)
+    with closing(bd.connecter()) as c:
+        bd.enregistrer_execution(c, bilan)
     return bilan
 
 
@@ -113,7 +116,7 @@ def main() -> None:
     logging.basicConfig(filename=CHEMIN_JOURNAL, encoding="utf-8", level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)  # pas une ligne par requête HTTP
-    load_dotenv(DOSSIER_DATA.parent / ".env")  # chemin explicite : la tâche planifiée ne garantit pas le dossier courant
+    load_dotenv(CHEMIN_ENV)  # chemin explicite : la tâche planifiée ne garantit pas le dossier courant
     journal.info("---- Démarrage (%s)", " ".join(sys.argv[1:]) or "sans option")
     bilan = executer(forcer_notation="--noter" in sys.argv)
     journal.info("Terminé : %s", bilan)

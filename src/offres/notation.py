@@ -4,7 +4,7 @@ Claude note les critères qualitatifs (technique, niveau, rythme) ; la distance 
 pondéré sont calculés en Python : c'est déterministe, gratuit et réglable.
 
 Lancement (depuis la racine du projet) :
-    .venv\\Scripts\\python.exe -m src.notation
+    .venv\\Scripts\\python.exe -m src.offres.notation
 """
 
 import json
@@ -15,9 +15,9 @@ from contextlib import closing
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
-from src import stockage
-from src.llm_client import generer_json
-from src.profil import charger_profil, profil_complet
+from src import bd
+from src.candidat.profil import charger_profil, profil_complet
+from src.ia.llm_client import generer_json
 
 TAILLE_LOT = 10
 LONGUEUR_MAX_DESCRIPTION = 4000  # limite la taille du prompt (quota Pro)
@@ -85,8 +85,8 @@ def noter_offres(progression: Callable[[str], None] = print) -> int:
     profil_json = profil_complet(profil)
     total = 0
 
-    with closing(stockage.connecter()) as connexion:
-        offres = stockage.offres_a_noter(connexion, hash_cv)
+    with closing(bd.connecter()) as connexion:
+        offres = bd.offres_a_noter(connexion, hash_cv)
         distances = {offre["id"]: offre["distance_km"] for offre in offres}
         progression(f"{len(offres)} offres à noter (les autres sont déjà en cache)")
 
@@ -97,10 +97,10 @@ def noter_offres(progression: Callable[[str], None] = print) -> int:
             for note in noter_lot(profil_json, lot):
                 notation = note.model_dump()
                 notation["score_distance"] = score_distance(distances[note.offre_id])
-                notation |= {"profil_hash": hash_cv, "score": score_global(notation), "date": stockage.maintenant()}
+                notation |= {"profil_hash": hash_cv, "score": score_global(notation), "date": bd.maintenant()}
                 notations.append(notation)
             # Enregistrement après chaque lot : si un lot échoue, les précédents restent en cache
-            stockage.enregistrer_notations(connexion, notations)
+            bd.enregistrer_notations(connexion, notations)
             total += len(notations)
     return total
 
@@ -111,8 +111,8 @@ def main() -> None:
     noter_offres()
     _, hash_cv = charger_profil()
     print("\nClassement :")
-    with closing(stockage.connecter()) as connexion:
-        for ligne in stockage.classement(connexion, hash_cv):
+    with closing(bd.connecter()) as connexion:
+        for ligne in bd.classement(connexion, hash_cv):
             print(
                 f"  {ligne['score']:3d}  (tech {ligne['score_technique']:3d} | niv {ligne['score_niveau']:3d} "
                 f"| dist {ligne['score_distance']:3d} | rythme {ligne['score_rythme']:3d})  "

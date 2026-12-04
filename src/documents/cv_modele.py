@@ -18,7 +18,7 @@ from pathlib import Path
 from bs4 import BeautifulSoup
 from pypdf import PdfReader, PdfWriter
 
-from src.profil import DOSSIER_DATA
+from src.config import DOSSIER_DATA
 
 CHEMIN_MODELE = DOSSIER_DATA / "cv_modele.html"
 LARGEUR_PAGE, HAUTEUR_PAGE = 794, 1123

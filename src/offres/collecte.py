@@ -9,7 +9,7 @@ sites d'emploi (Welcome to the Jungle, Apec, JobTeaser, Choisir le service publi
 4. collecter() enregistre le tout dans SQLite.
 
 Lancement (depuis la racine du projet) :
-    .venv\\Scripts\\python.exe -m src.collecte
+    .venv\\Scripts\\python.exe -m src.offres.collecte
 """
 
 import html
@@ -24,7 +24,8 @@ from urllib.parse import urlsplit
 import httpx
 from dotenv import load_dotenv
 
-from src import annuaire, france_travail, sites_emploi, stockage
+from src import bd
+from src.offres import annuaire, france_travail, sites_emploi
 
 API_LBA = "https://api.apprentissage.beta.gouv.fr/api"
 
@@ -409,11 +410,11 @@ def collecter() -> dict:
         avertissements.append(f"Annuaire des entreprises indisponible : {erreur}")
     offres += offres_sites
     entreprises += entreprises_ann
-    date_collecte = stockage.maintenant()
+    date_collecte = bd.maintenant()
     # closing() ferme la connexion ; un simple « with connexion » ne ferait que valider la transaction
-    with closing(stockage.connecter()) as connexion:
-        nouvelles_offres = stockage.enregistrer(connexion, "offres", offres, date_collecte)
-        nouvelles_entreprises = stockage.enregistrer(connexion, "entreprises", entreprises, date_collecte)
+    with closing(bd.connecter()) as connexion:
+        nouvelles_offres = bd.enregistrer(connexion, "offres", offres, date_collecte)
+        nouvelles_entreprises = bd.enregistrer(connexion, "entreprises", entreprises, date_collecte)
     return {
         "date": date_collecte,
         "offres": len(offres),

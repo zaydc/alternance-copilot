@@ -8,9 +8,11 @@ import streamlit as st
 from pypdf import PdfReader
 
 from interface.commun import connexion, date_lisible, entete, profil_requis
-from src import assistant, competences, cv_adapte, cv_modele, lettre, stockage
-from src.llm_client import ErreurLLM
-
+from src import bd
+from src.candidat import competences
+from src.candidatures.cibles import PREFIXE_ENTREPRISE, PREFIXE_EXTERNE
+from src.documents import cv_adapte, cv_modele, lettre
+from src.ia.llm_client import ErreurLLM
 
 # ---------------------------------------------------------------- Affichages partagés avec la fiche entreprise
 
@@ -127,9 +129,9 @@ def coller_une_offre() -> None:
                 if not titre.strip() or len(texte.strip()) < 100:
                     st.error("Il faut au moins l'intitulé et le texte de l'offre (100 caractères minimum).")
                     return
-                identifiant = assistant.PREFIXE_EXTERNE + hashlib.sha256(texte.encode("utf-8")).hexdigest()[:10]
+                identifiant = PREFIXE_EXTERNE + hashlib.sha256(texte.encode("utf-8")).hexdigest()[:10]
                 with connexion() as c:
-                    stockage.enregistrer_offre_externe(c, {
+                    bd.enregistrer_offre_externe(c, {
                         "id": identifiant, "titre": titre.strip(), "entreprise": entreprise.strip() or None,
                         "lien": lien.strip() or None, "texte": texte.strip()})
                 st.session_state.cv_cible = identifiant
@@ -141,11 +143,11 @@ def cibles() -> dict[str, str]:
     """Libellé affiché → identifiant de la cible (offre collée, entreprise, offre collectée)."""
     with connexion() as c:
         options = {f"{o['titre'][:60]}" + (f" · {o['entreprise']}" if o["entreprise"] else "") + " · offre collée": o["id"]
-                   for o in stockage.offres_externes(c)}
-        options |= {f"{e['nom'][:60]} · candidature spontanée": assistant.PREFIXE_ENTREPRISE + e["id"]
-                    for e in stockage.entreprises_recherchees(c)}
+                   for o in bd.offres_externes(c)}
+        options |= {f"{e['nom'][:60]} · candidature spontanée": PREFIXE_ENTREPRISE + e["id"]
+                    for e in bd.entreprises_recherchees(c)}
         options |= {f"{o['titre'][:70]}" + (f" · {o['score']}/100" if o["score"] is not None else ""): o["id"]
-                    for o in stockage.offres_actives(c)}
+                    for o in bd.offres_actives(c)}
     return options
 
 
@@ -181,12 +183,12 @@ def page() -> None:
             confirmer_competences(competences.analyser_offre(offre_id))  # relit les déclarations à jour (en cache)
 
     with connexion() as c:
-        precedents = stockage.cv_adaptes(c, offre_id)
+        precedents = bd.cv_adaptes(c, offre_id)
     with st.container(border=True):
         st.markdown("#### 2. CV adapté")
         st.caption("Seuls les textes changent : le design, tes coordonnées, tes dates et tes chiffres restent intacts."
                    + (" Pour une candidature spontanée, Claude s'appuie sur la recherche déjà faite sur l'entreprise."
-                      if offre_id.startswith(assistant.PREFIXE_ENTREPRISE) else ""))
+                      if offre_id.startswith(PREFIXE_ENTREPRISE) else ""))
         if st.button("Regénérer le CV" if precedents else "Générer le CV adapté", type="primary",
                      icon=":material/auto_awesome:", help="1 à 4 min : réécriture, contrôle de la mise en page, PDF"):
             with st.status("Adaptation du CV…", expanded=True) as statut:
@@ -208,7 +210,7 @@ def page() -> None:
                                    version["chemin_pdf"], cv_adapte.nom_fichier(offre_id))
 
     with connexion() as c:
-        lettres = stockage.lettres_adaptees(c, offre_id)
+        lettres = bd.lettres_adaptees(c, offre_id)
     with st.container(border=True):
         st.markdown("#### 3. Lettre de motivation")
         st.caption("Une page, à partir du même profil et de la même cible.")
@@ -226,7 +228,7 @@ def page() -> None:
                 st.warning("Le fichier PDF a été supprimé : regénère-la.")
 
     with connexion() as c:
-        tous = stockage.tous_cv_adaptes(c)
+        tous = bd.tous_cv_adaptes(c)
     if tous:
         with st.expander(f"Tous mes CV générés ({len(tous)} derniers)", icon=":material/folder:"):
             for version in tous:

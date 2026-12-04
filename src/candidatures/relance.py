@@ -6,8 +6,8 @@ rédaction par Claude, envoi validé par l'utilisateur.
 
 from pydantic import BaseModel, Field
 
-from src import stockage
-from src.llm_client import generer_json
+from src import bd
+from src.ia.llm_client import generer_json
 
 SYSTEME = """Tu rédiges la relance d'une candidature d'alternance restée sans réponse.
 - En français, en vouvoyant, 50 à 90 mots, ton cordial et direct, sans reproche ni formule creuse.
@@ -25,11 +25,11 @@ class Relance(BaseModel):
 
 def rediger_relance(connexion, candidature) -> int:
     """Rédige la relance de cette candidature, l'enregistre (non envoyée) et renvoie son id."""
-    email_initial = stockage.email_par_id(connexion, candidature["email_id"])
+    email_initial = bd.email_par_id(connexion, candidature["email_id"])
     contexte = (
         f"Candidature : {candidature['nom']} (canal : {candidature['canal']})\n"
         f"Envoyée le : {candidature['date_envoi'][:10]}\n"
-        f"Relance n° {candidature['nb_relances'] + 1} sur {stockage.MAX_RELANCES}\n"
+        f"Relance n° {candidature['nb_relances'] + 1} sur {bd.MAX_RELANCES}\n"
     )
     if email_initial:
         contexte += (
@@ -37,8 +37,8 @@ def rediger_relance(connexion, candidature) -> int:
             f"## Message initial\nObjet : {email_initial['objet']}\n\n{email_initial['corps']}"
         )
     relance = generer_json(contexte, SYSTEME, Relance, effort="low")  # aucun outil : tout le contexte est fourni
-    return stockage.inserer(
+    return bd.inserer(
         connexion,
         "relances",
-        {"candidature_id": candidature["id"], **relance.model_dump(), "date_redaction": stockage.maintenant()},
+        {"candidature_id": candidature["id"], **relance.model_dump(), "date_redaction": bd.maintenant()},
     )

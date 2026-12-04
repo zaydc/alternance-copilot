@@ -15,10 +15,10 @@ from urllib.parse import urlparse
 import httpx
 from pydantic import BaseModel, Field
 
-from src import stockage
-from src.assistant import PREFIXE_ENTREPRISE, contexte_cible
-from src.llm_client import generer_json
-from src.profil import charger_profil, profil_complet
+from src import bd
+from src.candidat.profil import charger_profil, profil_complet
+from src.candidatures.cibles import PREFIXE_ENTREPRISE, contexte_cible
+from src.ia.llm_client import generer_json
 
 API_HUNTER = "https://api.hunter.io/v2"
 MENTION_RGPD = ("J'ai trouvé votre adresse professionnelle via un annuaire en ligne. "
@@ -43,12 +43,12 @@ def _appel(chemin: str, parametres: dict) -> dict:
 
 def _en_cache(cle: str, chemin: str, parametres: dict) -> dict:
     """Appelle Hunter une seule fois par recherche : le résultat est conservé en base."""
-    with closing(stockage.connecter()) as connexion:
-        garde = stockage.hunter_en_cache(connexion, cle)
+    with closing(bd.connecter()) as connexion:
+        garde = bd.hunter_en_cache(connexion, cle)
         if garde is not None:
             return garde
         resultat = _appel(chemin, parametres)
-        stockage.enregistrer_hunter(connexion, cle, resultat)
+        bd.enregistrer_hunter(connexion, cle, resultat)
     return resultat
 
 
@@ -92,9 +92,9 @@ def resultats_connus(entreprise_id: str, connexion=None) -> list[dict]:
     """Adresses déjà trouvées pour cette entreprise, sans nouvel appel : [{email, score, poste, statut}].
     `connexion` : connexion déjà ouverte, pour parcourir plusieurs entreprises d'un coup."""
     if connexion is None:
-        with closing(stockage.connecter()) as connexion:
+        with closing(bd.connecter()) as connexion:
             return resultats_connus(entreprise_id, connexion)
-    recherches = stockage.hunter_par_entreprise(connexion, entreprise_id)
+    recherches = bd.hunter_par_entreprise(connexion, entreprise_id)
     adresses: dict[str, dict] = {}
     for recherche in recherches:
         donnees = json.loads(recherche["resultat"])
@@ -153,8 +153,8 @@ def format_lisible(pattern: str | None) -> str:
 
 def format_connu(entreprise_id: str) -> str | None:
     """Format des adresses de l'entreprise (ex. « {first}.{last} »), s'il a déjà été trouvé."""
-    with closing(stockage.connecter()) as connexion:
-        for recherche in stockage.hunter_par_entreprise(connexion, entreprise_id):
+    with closing(bd.connecter()) as connexion:
+        for recherche in bd.hunter_par_entreprise(connexion, entreprise_id):
             if "domain-search" in recherche["cle"] and (motif := json.loads(recherche["resultat"]).get("pattern")):
                 return motif
     return None
@@ -177,6 +177,6 @@ def verifier_et_retenir(entreprise_id: str, adresse: str, prenom: str, nom: str)
     resultat = {"email": adresse, "score": verification.get("score") or 0, "first_name": prenom, "last_name": nom,
                 "position": "adresse déduite du format de l'entreprise",
                 "verification": {"status": verification.get("status")}, "sources": verification.get("sources") or []}
-    with closing(stockage.connecter()) as connexion:
-        stockage.enregistrer_hunter(connexion, f"{entreprise_id}|deduite|{adresse}".lower(), resultat)
+    with closing(bd.connecter()) as connexion:
+        bd.enregistrer_hunter(connexion, f"{entreprise_id}|deduite|{adresse}".lower(), resultat)
     return resultat

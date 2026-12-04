@@ -1,16 +1,17 @@
 """Offres d'alternance collectées, notées sur 100 par rapport au profil."""
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import streamlit as st
 
 from interface.commun import aller_a, connexion, date_lisible, entete, pluriel, profil_requis
-from src import notation, stockage
-from src.llm_client import ErreurLLM
-from src.profil import profil_en_cache
+from src import bd
+from src.candidat.profil import profil_en_cache
+from src.ia.llm_client import ErreurLLM
+from src.offres import notation
 
-PERIODES = {"3 jours": 3, "1 semaine": 7, "2 semaines": stockage.AGE_MAX_JOURS}
+PERIODES = {"3 jours": 3, "1 semaine": 7, "2 semaines": bd.AGE_MAX_JOURS}
 CRITERES = [("Technique", "score_technique"), ("Niveau", "score_niveau"), ("Distance", "score_distance"),
             ("Rythme", "score_rythme")]
 
@@ -20,7 +21,7 @@ def couleur_score(score: int) -> str:
 
 
 def anciennete(iso: str) -> str:
-    jours = (datetime.now(timezone.utc) - datetime.fromisoformat(iso.replace("Z", "+00:00"))).days
+    jours = (datetime.now(UTC) - datetime.fromisoformat(iso.replace("Z", "+00:00"))).days
     return "publiée aujourd'hui" if jours == 0 else "publiée hier" if jours == 1 else f"publiée il y a {jours} jours"
 
 
@@ -60,10 +61,10 @@ def carte_offre(ligne, candidature) -> None:
                 elif st.button("J'ai postulé", key=f"postule-{ligne['offre_id']}", type="tertiary",
                                icon=":material/check:"):
                     with connexion() as c:
-                        stockage.enregistrer_candidature(c, {
+                        bd.enregistrer_candidature(c, {
                             "offre_id": ligne["offre_id"], "nom": f"{ligne['titre']} ({ligne['entreprise'] or 'offre'})",
                             "destinataire": "plateforme de l'offre", "canal": "offre"})
-                    st.toast(f"Candidature enregistrée : relance proposée dans {stockage.DELAI_RELANCE_JOURS} jours")
+                    st.toast(f"Candidature enregistrée : relance proposée dans {bd.DELAI_RELANCE_JOURS} jours")
                     st.rerun()
 
 
@@ -81,10 +82,10 @@ def page() -> None:
     masquer = filtres[2].toggle("Masquer celles où j'ai postulé", value=True)
 
     with connexion() as c:
-        total = stockage.nombre_offres_actives(c, PERIODES[periode])
-        lignes = stockage.classement(c, hash_cv, PERIODES[periode])
-        exclues = stockage.offres_exclues(c, PERIODES[periode])
-        postulees = {x["offre_id"]: x for x in reversed(stockage.candidatures(c)) if x["offre_id"]}
+        total = bd.nombre_offres_actives(c, PERIODES[periode])
+        lignes = bd.classement(c, hash_cv, PERIODES[periode])
+        exclues = bd.offres_exclues(c, PERIODES[periode])
+        postulees = {x["offre_id"]: x for x in reversed(bd.candidatures(c)) if x["offre_id"]}
 
     a_noter = total - len(lignes)
     with st.container(horizontal=True, vertical_alignment="center"):
@@ -97,7 +98,8 @@ def page() -> None:
                               "le lundi, le mercredi et le vendredi."):
                 noter()
 
-    visibles = [l for l in lignes if l["score"] >= score_min and not (masquer and l["offre_id"] in postulees)]
+    visibles = [ligne for ligne in lignes
+                if ligne["score"] >= score_min and not (masquer and ligne["offre_id"] in postulees)]
     if not lignes:
         st.info(f"Aucune offre publiée depuis {periode} : élargis la période." if not total
                 else "Aucune offre notée pour l'instant.")

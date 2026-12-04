@@ -3,7 +3,7 @@
 Les entreprises sont mises en file (table preparations) depuis l'application ou par la tâche du matin ;
 un processus en arrière-plan les traite une à une pendant que l'utilisateur fait autre chose.
 Un verrou garantit qu'un seul processus travaille à la fois.
-    .venv\\Scripts\\pythonw.exe -m src.preparation
+    .venv\\Scripts\\pythonw.exe -m src.candidatures.preparation
 """
 
 import logging
@@ -16,10 +16,13 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from src import candidature, cv_adapte, cv_modele, stockage
-from src.assistant import PREFIXE_ENTREPRISE
-from src.llm_client import ErreurLLM, limite_atteinte
-from src.profil import DOSSIER_DATA, profil_en_cache
+from src import bd
+from src.candidat.profil import profil_en_cache
+from src.candidatures import candidature
+from src.candidatures.cibles import PREFIXE_ENTREPRISE
+from src.config import CHEMIN_ENV, DOSSIER_DATA, RACINE
+from src.documents import cv_adapte, cv_modele
+from src.ia.llm_client import ErreurLLM, limite_atteinte
 
 CHEMIN_VERROU = DOSSIER_DATA / "preparation.lock"
 CHEMIN_JOURNAL = DOSSIER_DATA / "logs" / "preparation.log"
@@ -40,24 +43,24 @@ def a_envoyer(entreprise) -> bool:
 def completer_stock(connexion) -> list[str]:
     """Met en file de quoi revenir à STOCK_CIBLE candidatures prêtes (préparations en cours comprises), dans la
     limite de PREPARATIONS_MAX_JOUR par jour. Renvoie les entreprises mises en file."""
-    entreprises = stockage.lister_entreprises(connexion)
+    entreprises = bd.lister_entreprises(connexion)
     en_stock = sum(a_envoyer(e) or e["preparation"] in ("en attente", "en cours") for e in entreprises)
-    manque = min(STOCK_CIBLE - en_stock, PREPARATIONS_MAX_JOUR - stockage.preparations_du_jour(connexion))
+    manque = min(STOCK_CIBLE - en_stock, PREPARATIONS_MAX_JOUR - bd.preparations_du_jour(connexion))
     if manque <= 0:
         return []
     entreprise_ids = selection_automatique(connexion, manque)
-    stockage.demander_preparations(connexion, entreprise_ids)
+    bd.demander_preparations(connexion, entreprise_ids)
     return entreprise_ids
 
 
 def preparer(entreprise_id: str, progression: Callable[[str], None]) -> None:
     """Fait les étapes manquantes : recherche + email, puis CV adapté (si le modèle HTML du CV existe)."""
-    with closing(stockage.connecter()) as c:
-        entreprise = stockage.entreprise_par_id(c, entreprise_id)
-        if not stockage.emails_entreprise(c, entreprise_id):
+    with closing(bd.connecter()) as c:
+        entreprise = bd.entreprise_par_id(c, entreprise_id)
+        if not bd.emails_entreprise(c, entreprise_id):
             progression(f"{entreprise['nom']} : recherche web et rédaction de l'email…")
             candidature.rediger_email(c, entreprise)
-        deja_cv = stockage.cv_adaptes(c, PREFIXE_ENTREPRISE + entreprise_id)
+        deja_cv = bd.cv_adaptes(c, PREFIXE_ENTREPRISE + entreprise_id)
     if not deja_cv and cv_modele.CHEMIN_MODELE.exists():
         progression(f"{entreprise['nom']} : adaptation du CV…")
         cv_adapte.adapter(PREFIXE_ENTREPRISE + entreprise_id, progression=lambda message: None)
@@ -100,22 +103,22 @@ def traiter(limite: int | None = None, progression: Callable[[str], None] = prin
         return None
     preparees = 0
     try:
-        with closing(stockage.connecter()) as c:
-            stockage.reprendre_preparations_interrompues(c)
+        with closing(bd.connecter()) as c:
+            bd.reprendre_preparations_interrompues(c)
         while limite is None or preparees < limite:
-            with closing(stockage.connecter()) as c:
-                entreprise_id = stockage.prochaine_preparation(c)
+            with closing(bd.connecter()) as c:
+                entreprise_id = bd.prochaine_preparation(c)
                 if entreprise_id is None:
                     break
-                stockage.changer_preparation(c, entreprise_id, "en cours")
+                bd.changer_preparation(c, entreprise_id, "en cours")
             try:
                 preparer_avec_reessai(entreprise_id, progression)
                 statut, erreur = "prête", None
                 preparees += 1
             except ErreurLLM as probleme:
                 if limite_atteinte(probleme):
-                    with closing(stockage.connecter()) as c:
-                        stockage.changer_preparation(c, entreprise_id, "en attente", f"Reportée : {probleme}")
+                    with closing(bd.connecter()) as c:
+                        bd.changer_preparation(c, entreprise_id, "en attente", f"Reportée : {probleme}")
                     progression(f"Limite Claude atteinte, reprise plus tard : {probleme}")
                     break
                 statut, erreur = "échec", f"Claude : {probleme}"
@@ -123,8 +126,8 @@ def traiter(limite: int | None = None, progression: Callable[[str], None] = prin
             except Exception as probleme:  # une entreprise en échec ne bloque pas les suivantes
                 statut, erreur = "échec", f"{type(probleme).__name__} : {probleme}"
                 journal.exception("Échec de la préparation de %s", entreprise_id)
-            with closing(stockage.connecter()) as c:
-                stockage.changer_preparation(c, entreprise_id, statut, erreur)
+            with closing(bd.connecter()) as c:
+                bd.changer_preparation(c, entreprise_id, statut, erreur)
     finally:
         verrou.close()
     return preparees
@@ -137,7 +140,7 @@ def selection_automatique(connexion, nombre: int) -> list[str]:
     (GE), où elle atterrit rarement sur le bureau de qui décide. Les GE ne sont pas exclues pour autant, seulement
     reléguées après les PME/ETI à portée.
     """
-    eligibles = [e for e in stockage.lister_entreprises(connexion)
+    eligibles = [e for e in bd.lister_entreprises(connexion)
                 if not e["nb_emails"] and not e["nb_candidatures"] and not e["preparation"]
                 and (effectif_minimum(e["taille"]) or 0) >= EFFECTIF_MIN_AUTO]
     eligibles.sort(key=lambda e: (e["categorie"] == "GE", e["distance_km"]))
@@ -154,8 +157,8 @@ def lancer_en_arriere_plan() -> None:
     """Démarre un processus de préparation, sans fenêtre et indépendant de l'application (fermer Streamlit ne
     l'interrompt pas) ; il s'arrête aussitôt si un autre travaille déjà."""
     pythonw = Path(sys.executable).with_name("pythonw.exe")
-    subprocess.Popen([str(pythonw if pythonw.exists() else sys.executable), "-m", "src.preparation"],
-                     cwd=DOSSIER_DATA.parent,
+    subprocess.Popen([str(pythonw if pythonw.exists() else sys.executable), "-m", "src.candidatures.preparation"],
+                     cwd=RACINE,
                      creationflags=subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP)
 
 
@@ -164,7 +167,7 @@ def main() -> None:
     logging.basicConfig(filename=CHEMIN_JOURNAL, encoding="utf-8", level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    load_dotenv(DOSSIER_DATA.parent / ".env")
+    load_dotenv(CHEMIN_ENV)
     if not profil_en_cache():
         journal.warning("Aucun profil : importe ton CV (page Profil) avant de préparer des candidatures")
         return

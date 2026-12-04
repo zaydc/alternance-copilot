@@ -7,9 +7,10 @@ ou la recherche web pour répondre.
 import json
 from contextlib import closing
 
-from src import stockage
-from src.llm_client import OutilPerso, discuter
-from src.profil import profil_en_cache
+from src import bd
+from src.candidat.profil import profil_en_cache
+from src.candidatures.cibles import detail_offre
+from src.ia.llm_client import OutilPerso, discuter
 
 MAX_RESULTATS = 10
 
@@ -21,8 +22,8 @@ def mon_profil() -> str:
     if not en_cache:
         return "Aucun profil : le CV n'a pas encore été importé."
     texte = en_cache[0].model_dump_json(indent=1)
-    with closing(stockage.connecter()) as c:
-        declarees = stockage.competences_declarees(c)
+    with closing(bd.connecter()) as c:
+        declarees = bd.competences_declarees(c)
     if confirmees := [d for d in declarees if d["statut"] in ("confirmée", "déclarée")]:
         texte += "\n\nCompétences confirmées en plus du CV :\n" + "\n".join(
             f"- {d['nom']} : {d['resume_cv']} ({d['description'] or ''})" for d in confirmees)
@@ -33,7 +34,7 @@ def chercher_offres(mots_cles: str) -> str:
     mots = [m for m in mots_cles.lower().split() if len(m) > 1]
     # Un « LIKE » par mot-clé : tous doivent apparaître dans le titre, la description ou le nom de l'entreprise
     conditions = "".join(" AND lower(o.titre || ' ' || o.description || ' ' || COALESCE(o.entreprise, '')) LIKE ?" for _ in mots)
-    with closing(stockage.connecter()) as c:
+    with closing(bd.connecter()) as c:
         trouvees = c.execute(
             f"""
             SELECT o.id, o.titre, o.entreprise, o.distance_km, o.date_publication, MAX(n.score) AS score
@@ -52,83 +53,19 @@ def chercher_offres(mots_cles: str) -> str:
     )
 
 
-PREFIXE_EXTERNE = "ext-"        # offre collée par l'utilisateur plutôt que collectée via l'API
-PREFIXE_ENTREPRISE = "ent-"     # candidature spontanée : la cible est une entreprise, sans offre
-
-
-def fiche_entreprise(entreprise_id: str) -> str:
-    """Tout ce que l'application sait d'une entreprise, pour une candidature spontanée."""
-    with closing(stockage.connecter()) as c:
-        entreprise = c.execute("SELECT * FROM entreprises WHERE id = ?", (entreprise_id,)).fetchone()
-        if entreprise is None:
-            return f"Aucune entreprise avec l'id {entreprise_id}."
-        emails = stockage.emails_entreprise(c, entreprise_id)
-        offres = c.execute("SELECT titre, description FROM offres WHERE entreprise LIKE ? AND exclusion IS NULL",
-                           (f"%{entreprise['nom']}%",)).fetchall()
-    texte = (f"Candidature spontanée : aucune offre publiée.\n"
-             f"Entreprise : {entreprise['nom']}\nSecteur : {entreprise['secteur']}\n"
-             f"Effectif : {entreprise['taille']}\nAdresse : {entreprise['adresse']} ({entreprise['distance_km']} km)")
-    if emails:
-        recherche = emails[0]
-        texte += (f"\n\nCe que fait l'entreprise (recherche web) : {recherche['ce_que_fait']}"
-                  f"\nSite : {recherche['site_web'] or '-'} | Page carrières : {recherche['page_carrieres'] or '-'}"
-                  f"\nSources consultées : {', '.join(json.loads(recherche['sources']))}")
-    for offre in offres[:2]:
-        texte += (f"\n\nOffre publiée par cette entreprise : {offre['titre']}\n"
-                  f"{offre['description'][:1500]}")
-    return texte
-
-
-def contexte_cible(cible_id: str) -> str:
-    """Texte décrivant la cible d'une candidature : offre collectée, offre collée ou entreprise."""
-    if cible_id.startswith(PREFIXE_ENTREPRISE):
-        return fiche_entreprise(cible_id.removeprefix(PREFIXE_ENTREPRISE))
-    return detail_offre(cible_id)
-
-
-def detail_offre(offre_id: str) -> str:
-    if offre_id.startswith(PREFIXE_EXTERNE):
-        with closing(stockage.connecter()) as c:
-            offre = stockage.offre_externe(c, offre_id)
-        if offre is None:
-            return f"Aucune offre collée avec l'id {offre_id}."
-        return (f"Titre : {offre['titre']}\nEntreprise : {offre['entreprise'] or 'non communiquée'}\n"
-                f"Lien : {offre['lien'] or '-'}\nOffre copiée par le candidat :\n\n{offre['texte']}")
-    with closing(stockage.connecter()) as c:
-        offre = c.execute("SELECT * FROM offres WHERE id = ?", (offre_id,)).fetchone()
-        notation = c.execute("SELECT * FROM notations WHERE offre_id = ? ORDER BY date DESC LIMIT 1", (offre_id,)).fetchone()
-    if offre is None:
-        return f"Aucune offre avec l'id {offre_id} (utilise chercher_offres pour trouver l'id)."
-    texte = (
-        f"Titre : {offre['titre']}\nEntreprise : {offre['entreprise'] or 'non communiquée'}\n"
-        f"Présentation de l'entreprise : {offre['description_entreprise'] or '-'}\n"
-        f"Lieu : {offre['adresse']} ({offre['distance_km']} km)\nNiveau visé : {offre['niveau_diplome']}\n"
-        f"Contrat : {', '.join(json.loads(offre['types_contrat']))}, {offre['duree_mois'] or '?'} mois, "
-        f"télétravail : {offre['teletravail'] or 'non précisé'}\nLien : {offre['url_candidature']}\n\n"
-        f"Description :\n{offre['description']}"
-    )
-    if notation:
-        texte += (
-            f"\n\nAnalyse de l'adéquation (score {notation['score']}/100) : {notation['justification']}\n"
-            f"Points forts : {'; '.join(json.loads(notation['points_forts']))}\n"
-            f"Points de vigilance : {'; '.join(json.loads(notation['points_vigilance']))}"
-        )
-    return texte
-
-
 def infos_entreprise(nom: str) -> str:
-    with closing(stockage.connecter()) as c:
-        entreprises = stockage.chercher_entreprises(c, nom)
+    with closing(bd.connecter()) as c:
+        entreprises = bd.chercher_entreprises(c, nom)
         offres = c.execute("SELECT id, titre FROM offres WHERE entreprise LIKE ? AND exclusion IS NULL", (f"%{nom}%",)).fetchall()
         blocs = []
         for e in entreprises[:3]:
             bloc = (f"Entreprise : {e['nom']} | secteur : {e['secteur']} | effectif : {e['taille']} | "
                     f"{e['adresse']} ({e['distance_km']} km) | SIRET {e['siret']}")
-            if emails := stockage.emails_entreprise(c, e["id"]):
+            if emails := bd.emails_entreprise(c, e["id"]):
                 recherche = emails[0]
                 bloc += (f"\nRecherche déjà faite : {recherche['ce_que_fait']}\nSite : {recherche['site_web'] or '-'}"
                          f"\nSources : {', '.join(json.loads(recherche['sources']))}")
-            for cand in stockage.candidatures(c, entreprise_id=e["id"]):
+            for cand in bd.candidatures(c, entreprise_id=e["id"]):
                 bloc += f"\nCandidature envoyée le {cand['date_envoi'][:10]} ({cand['canal']}), statut : {cand['statut']}"
             blocs.append(bloc)
     blocs += [f"Offre publiée par cette entreprise : id={o['id']} | {o['titre']}" for o in offres]
@@ -136,8 +73,8 @@ def infos_entreprise(nom: str) -> str:
 
 
 def mes_candidatures() -> str:
-    with closing(stockage.connecter()) as c:
-        toutes = stockage.candidatures(c)
+    with closing(bd.connecter()) as c:
+        toutes = bd.candidatures(c)
     if not toutes:
         return "Aucune candidature enregistrée."
     return "\n".join(

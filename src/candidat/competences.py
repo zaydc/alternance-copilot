@@ -11,10 +11,10 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from src import stockage
-from src.assistant import contexte_cible
-from src.llm_client import OUTILS_WEB, generer_json
-from src.profil import charger_profil
+from src import bd
+from src.candidat.profil import charger_profil
+from src.candidatures.cibles import contexte_cible
+from src.ia.llm_client import OUTILS_WEB, generer_json
 
 TAILLE_MAX_FICHIER = 15_000  # caractères d'un fichier de preuve transmis à Claude
 
@@ -60,8 +60,8 @@ def cle(nom: str) -> str:
 
 
 def declarations() -> dict[str, dict]:
-    with closing(stockage.connecter()) as c:
-        return {ligne["cle"]: dict(ligne) for ligne in stockage.competences_declarees(c)}
+    with closing(bd.connecter()) as c:
+        return {ligne["cle"]: dict(ligne) for ligne in bd.competences_declarees(c)}
 
 
 def competences_confirmees() -> list[dict]:
@@ -71,8 +71,8 @@ def competences_confirmees() -> list[dict]:
 def analyser_offre(offre_id: str) -> list[dict]:
     """Compétences absentes du profil demandées par l'offre (analyse mise en cache), avec la réponse déjà donnée."""
     profil, hash_cv = charger_profil()
-    with closing(stockage.connecter()) as c:
-        analyse = stockage.analyse_offre(c, offre_id, hash_cv)
+    with closing(bd.connecter()) as c:
+        analyse = bd.analyse_offre(c, offre_id, hash_cv)
     if analyse is None:
         confirmees = [d["nom"] for d in competences_confirmees()]
         prompt = (f"## Profil du candidat\n{profil.model_dump_json(indent=1)}\n"
@@ -80,15 +80,15 @@ def analyser_offre(offre_id: str) -> list[dict]:
                   f"## Offre ou entreprise visée\n{contexte_cible(offre_id)}")
         analyse = [c.model_dump()
                    for c in generer_json(prompt, SYSTEME_ANALYSE, AnalyseOffre, effort="low").competences_absentes]
-        with closing(stockage.connecter()) as c:
-            stockage.enregistrer_analyse(c, offre_id, hash_cv, analyse)
+        with closing(bd.connecter()) as c:
+            bd.enregistrer_analyse(c, offre_id, hash_cv, analyse)
     deja = declarations()
     return [{**competence, "declaration": deja.get(cle(competence["nom"]))} for competence in analyse]
 
 
 def declarer_absente(nom: str) -> None:
-    with closing(stockage.connecter()) as c:
-        stockage.declarer_competence(c, {"cle": cle(nom), "nom": nom, "statut": "absente"})
+    with closing(bd.connecter()) as c:
+        bd.declarer_competence(c, {"cle": cle(nom), "nom": nom, "statut": "absente"})
 
 
 def confirmer(nom: str, description: str, lien: str = "", contenu_fichier: str = "") -> VerdictPreuve:
@@ -99,8 +99,8 @@ def confirmer(nom: str, description: str, lien: str = "", contenu_fichier: str =
     if contenu_fichier:
         prompt += f"\nContenu du fichier fourni (extrait) :\n{contenu_fichier[:TAILLE_MAX_FICHIER]}\n"
     verdict = generer_json(prompt, SYSTEME_PREUVE, VerdictPreuve, outils=OUTILS_WEB if lien else None)
-    with closing(stockage.connecter()) as c:
-        stockage.declarer_competence(c, {
+    with closing(bd.connecter()) as c:
+        bd.declarer_competence(c, {
             "cle": cle(nom), "nom": nom, "statut": "confirmée" if verdict.convaincant else "déclarée",
             "description": description, "lien": lien or None, "verdict": verdict.remarque, "resume_cv": verdict.resume_cv,
         })

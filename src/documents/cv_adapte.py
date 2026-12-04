@@ -15,10 +15,13 @@ from datetime import datetime
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
-from src import competences, cv_modele, cv_segments, stockage
-from src.assistant import contexte_cible
-from src.llm_client import generer_json
-from src.profil import DOSSIER_DATA, charger_profil, profil_complet
+from src import bd
+from src.candidat import competences
+from src.candidat.profil import charger_profil, profil_complet
+from src.candidatures.cibles import contexte_cible
+from src.config import DOSSIER_DATA
+from src.documents import cv_modele, cv_segments
+from src.ia.llm_client import generer_json
 
 DOSSIER_CV = DOSSIER_DATA / "cv_adaptes"
 TENTATIVES_RACCOURCISSEMENT = 2
@@ -205,9 +208,9 @@ def adapter(offre_id: str, progression: Callable[[str], None] = print) -> Result
         changements.append({"section": segment.section.title(), "avant": avant, "apres": apres, "pourquoi": pourquoi})
 
     resultat = Resultat(str(chemin_pdf), changements, alertes, adaptation.mots_cles, adaptation.conseil)
-    with closing(stockage.connecter()) as c:
-        stockage.inserer(c, "cv_adaptes", {"offre_id": offre_id, "chemin_pdf": resultat.chemin_pdf, "changements": changements,
-                                           "alertes": alertes, "conseil": adaptation.conseil, "date": stockage.maintenant()})
+    with closing(bd.connecter()) as c:
+        bd.inserer(c, "cv_adaptes", {"offre_id": offre_id, "chemin_pdf": resultat.chemin_pdf, "changements": changements,
+                                           "alertes": alertes, "conseil": adaptation.conseil, "date": bd.maintenant()})
     return resultat
 
 
@@ -218,7 +221,7 @@ def _en_mots(valeur: str) -> list[str]:
 
 def identite() -> tuple[str, str]:
     """(prénom, nom) lus dans la signature locale, jamais envoyée à Claude."""
-    from src.candidature import lire_signature  # import local : évite une dépendance circulaire
+    from src.candidatures.candidature import lire_signature  # import local : évite une dépendance circulaire
 
     mots = lire_signature().splitlines()[0].split()
     return (mots[0], " ".join(mots[1:])) if len(mots) >= 2 else ("", "")
@@ -235,12 +238,12 @@ def nom_fichier(cible_id: str, cible: str | None = None) -> str:
 
     Le nom du candidat vient de la signature locale : il n'est jamais envoyé à Claude (minimisation).
     """
-    from src.candidature import lire_signature  # import local : évite une dépendance circulaire
+    from src.candidatures.candidature import lire_signature  # import local : évite une dépendance circulaire
 
     identite = _en_mots(lire_signature().splitlines()[0])[:3]
     candidat = "_".join(reversed(identite[:2])) if len(identite) >= 2 else "CV"
     if cible is None:
-        with closing(stockage.connecter()) as connexion:
+        with closing(bd.connecter()) as connexion:
             ligne = connexion.execute(
                 """SELECT COALESCE(e.nom, x.entreprise, x.titre, o.entreprise, o.titre) FROM (SELECT ? AS id) c
                    LEFT JOIN entreprises e ON 'ent-' || e.id = c.id

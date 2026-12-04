@@ -10,7 +10,7 @@ from contextlib import closing
 
 import httpx
 
-from src import stockage
+from src import bd
 
 API_PROSPEO = "https://api.prospeo.io"
 
@@ -38,8 +38,8 @@ def quota() -> dict:
 def trouver_email(entreprise_id: str, domaine_entreprise: str, prenom: str, nom: str) -> dict | None:
     """Adresse vérifiée de cette personne (1 crédit si trouvée, gratuit sinon), au format d'un résultat Hunter."""
     cle_cache = f"{entreprise_id}|prospeo|{domaine_entreprise}|{prenom}|{nom}".lower()
-    with closing(stockage.connecter()) as connexion:
-        garde = stockage.hunter_en_cache(connexion, cle_cache)
+    with closing(bd.connecter()) as connexion:
+        garde = bd.hunter_en_cache(connexion, cle_cache)
         if garde is not None:
             return garde if garde.get("email") else None
         reponse = httpx.post(f"{API_PROSPEO}/enrich-person", headers={"X-KEY": _cle()}, timeout=60, json={
@@ -61,5 +61,5 @@ def trouver_email(entreprise_id: str, domaine_entreprise: str, prenom: str, nom:
                 "last_name": personne.get("last_name") or nom, "position": personne.get("current_job_title") or "",
                 "verification": {"status": "valid"}, "sources": [],
             } if adresse else {}
-        stockage.enregistrer_hunter(connexion, cle_cache, resultat)
+        bd.enregistrer_hunter(connexion, cle_cache, resultat)
     return resultat or None

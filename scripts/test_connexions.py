@@ -8,7 +8,6 @@ Lancement (depuis la racine du projet) :
 import asyncio
 import os
 import sys
-
 from pathlib import Path
 
 import httpx
@@ -16,7 +15,8 @@ from claude_agent_sdk import AssistantMessage, ClaudeAgentOptions, ResultMessage
 from dotenv import load_dotenv
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))  # lancé comme script : rend « src » importable
-from src import collecte, envoi, france_travail  # noqa: E402
+from src.candidatures import envoi
+from src.offres import collecte, france_travail  # noqa: E402
 
 API_LBA = "https://api.apprentissage.beta.gouv.fr/api"
 CODE_POSTAL = "91270"  # Vigneux-sur-Seine

@@ -17,7 +17,7 @@ from pathlib import Path
 RACINE = Path(__file__).resolve().parent.parent
 BASE = Path(tempfile.mkdtemp()) / "test.db"
 shutil.copy(RACINE / "data" / "alternance.db", BASE)
-os.environ["ALTERNANCE_DB"] = str(BASE)  # avant tout import de src : stockage lit ce chemin au chargement
+os.environ["ALTERNANCE_DB"] = str(BASE)  # avant tout import de src : src.config lit ce chemin au chargement
 sys.path.insert(0, str(RACINE))
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -25,12 +25,12 @@ from streamlit.testing.v1 import AppTest
 from streamlit.util import calc_hash
 
 import src.automatisation as automatisation
-import src.contacts as contacts
-import src.envoi as envoi
-import src.hunter as hunter
-import src.llm_client as llm_client
-import src.preparation as preparation
-import src.prospeo as prospeo
+import src.candidatures.envoi as envoi
+import src.candidatures.preparation as preparation
+import src.destinataires.contacts as contacts
+import src.destinataires.hunter as hunter
+import src.destinataires.prospeo as prospeo
+import src.ia.llm_client as llm_client
 
 
 def interdit(*args, **kwargs):
@@ -49,6 +49,7 @@ contacts.dirigeants = lambda siret: [{"nom": "Martin", "prenoms": "Olivier", "qu
 hunter.quota = lambda: {"recherches": 5, "verifications": 10}
 prospeo.quota = lambda: {"credits": 50}
 import interface.candidatures as candidatures
+
 candidatures.PAUSE_ENTRE_ENVOIS = 0
 
 base = sqlite3.connect(BASE)

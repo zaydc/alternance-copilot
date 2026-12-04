@@ -163,7 +163,7 @@ def apec() -> list[dict]:
 
 # Le robots.txt n'autorise que les pages de recherche à chemin fixe (une par thème et par ville), pas la liste à
 # paramètres. Les fiches détaillées sont protégées contre les robots : les offres arrivent sans description, et sans
-# date (la date de première apparition en tient lieu, voir stockage.filtre_age)
+# date (la date de première apparition en tient lieu, voir bd.filtre_age)
 JOBTEASER = "https://www.jobteaser.com"
 JOBTEASER_PAGES = ["alternance-informatique-paris", "alternance-web-paris", "alternance-data-paris",
                    "alternance-gestion-projet-it-paris"]
@@ -180,7 +180,8 @@ def jobteaser() -> list[dict]:
             identifiant = re.search(r"/fr/job-offers/([0-9a-f-]{36})", lien.get("href") or "") if lien else None
 
             def champ(nom: str) -> str:
-                element = carte.select_one(f'[data-testid="jobad-card-{nom}"]')
+                # B023 sans objet : champ() n'est appelée que dans ce même tour de boucle
+                element = carte.select_one(f'[data-testid="jobad-card-{nom}"]')  # noqa: B023
                 return element.get_text(" ", strip=True) if element else ""
 
             contrat, lieu = champ("contract"), champ("location")

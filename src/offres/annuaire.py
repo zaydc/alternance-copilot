@@ -8,14 +8,14 @@ une semaine en cache.
 
 import json
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import httpx
 
-from src import stockage
-from src.contacts import API_ENTREPRISES
+from src import bd
+from src.destinataires.contacts import API_ENTREPRISES
 
-CHEMIN_CACHE = stockage.CHEMIN_BASE.parent / "annuaire_entreprises.json"
+CHEMIN_CACHE = bd.CHEMIN_BASE.parent / "annuaire_entreprises.json"
 DUREE_CACHE = timedelta(days=7)
 ESSAIS_MAX = 5  # l'API limite à 7 requêtes par seconde : on attend en cas de refus (429)
 
@@ -77,11 +77,11 @@ def entreprises(departements: list[str]) -> list[dict]:
     recherche = {"secteurs": list(SECTEURS), "tranches": list(TRANCHES), "departements": departements}
     if CHEMIN_CACHE.exists():
         cache = json.loads(CHEMIN_CACHE.read_text(encoding="utf-8"))
-        age = datetime.now(timezone.utc) - datetime.fromisoformat(cache["date"])
+        age = datetime.now(UTC) - datetime.fromisoformat(cache["date"])
         if cache["recherche"] == recherche and age < DUREE_CACHE:
             return cache["entreprises"]
     liste = _telecharger(departements)
     CHEMIN_CACHE.parent.mkdir(parents=True, exist_ok=True)
-    CHEMIN_CACHE.write_text(json.dumps({"date": stockage.maintenant(), "recherche": recherche, "entreprises": liste},
+    CHEMIN_CACHE.write_text(json.dumps({"date": bd.maintenant(), "recherche": recherche, "entreprises": liste},
                                        ensure_ascii=False), encoding="utf-8")
     return liste

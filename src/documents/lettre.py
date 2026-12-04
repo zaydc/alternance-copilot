@@ -15,12 +15,15 @@ from pathlib import Path
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
-from src import cv_modele, stockage
-from src.assistant import PREFIXE_ENTREPRISE, PREFIXE_EXTERNE, contexte_cible
-from src.candidature import lire_signature
-from src.cv_adapte import identite, nom_fichier as nom_fichier_cv
-from src.llm_client import generer_json
-from src.profil import DOSSIER_DATA, charger_profil, profil_complet
+from src import bd
+from src.candidat.profil import charger_profil, profil_complet
+from src.candidatures.candidature import lire_signature
+from src.candidatures.cibles import PREFIXE_ENTREPRISE, PREFIXE_EXTERNE, contexte_cible
+from src.config import DOSSIER_DATA
+from src.documents import cv_modele
+from src.documents.cv_adapte import identite
+from src.documents.cv_adapte import nom_fichier as nom_fichier_cv
+from src.ia.llm_client import generer_json
 
 DOSSIER_LETTRES = DOSSIER_DATA / "lettres"
 MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"]
@@ -78,14 +81,14 @@ def raccourcir(contenu: LettreMotivation) -> LettreMotivation:
 
 def destinataire(cible_id: str) -> dict:
     """Nom et adresse de l'entreprise visée, pour l'en-tête (valeurs à None si inconnues)."""
-    with closing(stockage.connecter()) as c:
+    with closing(bd.connecter()) as c:
         if cible_id.startswith(PREFIXE_ENTREPRISE):
-            entreprise = stockage.entreprise_par_id(c, cible_id.removeprefix(PREFIXE_ENTREPRISE))
+            entreprise = bd.entreprise_par_id(c, cible_id.removeprefix(PREFIXE_ENTREPRISE))
             return {"nom": entreprise["nom"], "adresse": entreprise["adresse"]} if entreprise else {"nom": None, "adresse": None}
         if cible_id.startswith(PREFIXE_EXTERNE):
-            offre = stockage.offre_externe(c, cible_id)
+            offre = bd.offre_externe(c, cible_id)
             return {"nom": offre["entreprise"] if offre else None, "adresse": None}
-        offre = stockage.offre_par_id(c, cible_id)
+        offre = bd.offre_par_id(c, cible_id)
         return {"nom": offre["entreprise"], "adresse": offre["adresse"]} if offre else {"nom": None, "adresse": None}
 
 
@@ -165,8 +168,8 @@ def adapter(cible_id: str, progression: callable = lambda message: None) -> Resu
         if len(PdfReader(chemin_pdf).pages) > 1:
             alerte = "La lettre fait plus d'une page malgré le raccourcissement : vérifie l'aperçu."
 
-    with closing(stockage.connecter()) as c:
-        stockage.inserer(c, "lettres_adaptees", {
+    with closing(bd.connecter()) as c:
+        bd.inserer(c, "lettres_adaptees", {
             "offre_id": cible_id, "chemin_pdf": str(chemin_pdf), "objet": contenu.objet,
-            "paragraphes": contenu.paragraphes, "date": stockage.maintenant()})
+            "paragraphes": contenu.paragraphes, "date": bd.maintenant()})
     return Resultat(str(chemin_pdf), contenu.objet, alerte)

@@ -6,13 +6,14 @@ Lancement : double-cliquer sur « Alternance Copilot.bat », ou depuis la racine
 Les pages sont dans interface/ ; ce fichier ne fait que les assembler et lancer ce qui doit tourner à l'ouverture.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import streamlit as st
 from dotenv import load_dotenv
 
 from interface import candidatures, commun, cv, entretien, offres, profil, suivi
-from src import automatisation, preparation, stockage
+from src import automatisation, bd
+from src.candidatures import preparation
 
 load_dotenv()
 st.set_page_config(page_title="Alternance Copilot", page_icon=":material/rocket_launch:", layout="wide")
@@ -27,8 +28,8 @@ def au_demarrage() -> None:
         return
     st.session_state.demarrage_fait = True
     with commun.connexion() as c:
-        derniere = stockage.derniere_collecte(c)
-    if derniere is None or datetime.now(timezone.utc) - datetime.fromisoformat(derniere) > timedelta(hours=RATTRAPAGE_COLLECTE_HEURES):
+        derniere = bd.derniere_collecte(c)
+    if derniere is None or datetime.now(UTC) - datetime.fromisoformat(derniere) > timedelta(hours=RATTRAPAGE_COLLECTE_HEURES):
         with st.spinner("Collecte des nouvelles offres…"):
             automatisation.executer(origine="application", avec_notation=False, avec_preparation=False)
     commun.completer_stock()
@@ -37,8 +38,8 @@ def au_demarrage() -> None:
 st.html(commun.STYLE)
 au_demarrage()
 with commun.connexion() as c:
-    pretes = sum(preparation.a_envoyer(e) for e in stockage.lister_entreprises(c))
-    relances = len(stockage.candidatures_a_relancer(c))
+    pretes = sum(preparation.a_envoyer(e) for e in bd.lister_entreprises(c))
+    relances = len(bd.candidatures_a_relancer(c))
 
 # Les compteurs dans les titres : ce qui attend, visible depuis n'importe quelle page
 st.navigation([

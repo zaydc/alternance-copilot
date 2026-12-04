@@ -4,10 +4,13 @@ import streamlit as st
 
 from interface.commun import connexion, date_lisible, entete
 from interface.offres import noter
-from src import automatisation, candidature, collecte, cv_modele, preparation, stockage
-from src import profil as profil_module
-from src.llm_client import ErreurLLM
-from src.profil import CHEMIN_CV, charger_profil, profil_en_cache
+from src import automatisation, bd
+from src.candidat import profil as profil_module
+from src.candidat.profil import CHEMIN_CV, charger_profil, profil_en_cache
+from src.candidatures import candidature, preparation
+from src.documents import cv_modele
+from src.ia.llm_client import ErreurLLM
+from src.offres import collecte
 
 
 @st.cache_data(ttl=300, show_spinner=False)
@@ -99,9 +102,9 @@ def onglet_signature() -> None:
 
 def onglet_automatisation() -> None:
     with connexion() as c:
-        execution = stockage.derniere_execution(c)
-        derniere_collecte = stockage.derniere_collecte(c)
-        du_jour = stockage.preparations_du_jour(c)
+        execution = bd.derniere_execution(c)
+        derniere_collecte = bd.derniere_collecte(c)
+        du_jour = bd.preparations_du_jour(c)
     jours = ", ".join(automatisation.JOURS_NOTATION.values())
     with st.container(border=True):
         if tache_active():
@@ -140,7 +143,7 @@ def onglet_automatisation() -> None:
                     st.error(f"Échec de la collecte : {erreur}")
         noter_maintenant = st.button("Noter les nouvelles offres", icon=":material/auto_awesome:",
                                      disabled=not profil_en_cache(),
-                                     help=f"Offres publiées depuis {stockage.AGE_MAX_JOURS} jours au plus · quota Claude "
+                                     help=f"Offres publiées depuis {bd.AGE_MAX_JOURS} jours au plus · quota Claude "
                                           "(≈ 1 min 30 par lot de 10)")
     if noter_maintenant:
         noter()
@@ -150,6 +153,6 @@ def page() -> None:
     entete("Profil", "Ce que Claude sait de toi, et ce qui tourne tout seul.")
     onglets = st.tabs(["Profil", "Compléments", "Modèle de CV", "Signature", "Automatisation"])
     for onglet, contenu in zip(onglets, [onglet_profil, onglet_complements, onglet_modele, onglet_signature,
-                                         onglet_automatisation]):
+                                         onglet_automatisation], strict=True):
         with onglet:
             contenu()

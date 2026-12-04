@@ -1,7 +1,7 @@
 """Candidature spontanée : recherche web sur l'entreprise, contacts publiés, email et note LinkedIn.
 
 Lancement (depuis la racine du projet) :
-    .venv\\Scripts\\python.exe -m src.candidature "nom de l'entreprise"
+    .venv\\Scripts\\python.exe -m src.candidatures.candidature "nom de l'entreprise"
 """
 
 import sys
@@ -11,9 +11,11 @@ from pathlib import Path
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 
-from src import contacts, stockage
-from src.llm_client import OUTILS_WEB, ErreurLLM, generer_json
-from src.profil import DOSSIER_DATA, charger_profil, profil_complet
+from src import bd
+from src.candidat.profil import charger_profil, profil_complet
+from src.config import DOSSIER_DATA
+from src.destinataires import contacts
+from src.ia.llm_client import OUTILS_WEB, ErreurLLM, generer_json
 
 # Coordonnées ajoutées en fin d'email : jamais envoyées à Claude (minimisation), jamais dans Git (data/)
 CHEMIN_SIGNATURE = DOSSIER_DATA / "signature.txt"
@@ -97,9 +99,9 @@ def rediger_email(connexion, entreprise) -> EmailSpontane:
     """Génère l'email pour cette entreprise et l'historise dans la table emails."""
     profil, _ = charger_profil()
     email = generer_email(entreprise, profil_complet(profil))
-    stockage.enregistrer_email(
+    bd.enregistrer_email(
         connexion,
-        {"entreprise_id": entreprise["id"], **email.model_dump(), "date": stockage.maintenant()},
+        {"entreprise_id": entreprise["id"], **email.model_dump(), "date": bd.maintenant()},
     )
     return email
 
@@ -113,10 +115,10 @@ def main() -> None:
     sys.stderr.reconfigure(encoding="utf-8")  # messages de sys.exit()
     load_dotenv()
     if len(sys.argv) != 2:
-        sys.exit('Usage : python -m src.candidature "nom de l\'entreprise"')
+        sys.exit('Usage : python -m src.candidatures.candidature "nom de l\'entreprise"')
 
-    with closing(stockage.connecter()) as connexion:
-        trouvees = stockage.chercher_entreprises(connexion, sys.argv[1])
+    with closing(bd.connecter()) as connexion:
+        trouvees = bd.chercher_entreprises(connexion, sys.argv[1])
         if not trouvees:
             sys.exit(f"Aucune entreprise ne correspond à « {sys.argv[1]} »")
         if len(trouvees) > 1:

@@ -1,7 +1,7 @@
 """Extraction du profil candidat depuis le CV (PDF) par Claude, en JSON validé.
 
 Lancement (depuis la racine du projet) :
-    .venv\\Scripts\\python.exe -m src.profil
+    .venv\\Scripts\\python.exe -m src.candidat.profil
 """
 
 import hashlib
@@ -13,9 +13,9 @@ from dotenv import load_dotenv
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
 
-from src.llm_client import generer_json
+from src.config import DOSSIER_DATA
+from src.ia.llm_client import generer_json
 
-DOSSIER_DATA = Path(__file__).resolve().parent.parent / "data"
 CHEMIN_CV = DOSSIER_DATA / "cv.pdf"
 CHEMIN_PROFIL = DOSSIER_DATA / "profil.json"
 # Ce que le CV ne dit pas encore : projet en cours, contexte, appétences. Rédigé à la main, jamais versionné.

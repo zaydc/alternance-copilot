@@ -1,12 +1,13 @@
 """Éléments partagés par les pages : accès à la base, formats d'affichage, navigation et style."""
 
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import streamlit as st
 
-from src import preparation, stockage
-from src.profil import profil_en_cache
+from src import bd
+from src.candidat.profil import profil_en_cache
+from src.candidatures import preparation
 
 TAILLES = {
     "0-0": "0 salarié", "1-2": "1 à 2", "3-5": "3 à 5", "6-9": "6 à 9", "10-19": "10 à 19",
@@ -25,7 +26,7 @@ STYLE = """
 
 
 def connexion():
-    return closing(stockage.connecter())
+    return closing(bd.connecter())
 
 
 def date_lisible(iso: str | None) -> str:
@@ -33,7 +34,7 @@ def date_lisible(iso: str | None) -> str:
 
 
 def aujourd_hui(iso: str) -> bool:
-    return datetime.fromisoformat(iso).astimezone().date() == datetime.now(timezone.utc).astimezone().date()
+    return datetime.fromisoformat(iso).astimezone().date() == datetime.now(UTC).astimezone().date()
 
 
 def libelle_effectif(taille: str | None) -> str:

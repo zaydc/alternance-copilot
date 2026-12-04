@@ -4,15 +4,17 @@ import streamlit as st
 
 from interface.candidatures import ADRESSE_EMAIL, nom_contact, personnaliser_salutation
 from interface.commun import connexion, date_lisible, entete, pluriel
-from src import candidature, envoi, hunter, relance, stockage
-from src.llm_client import ErreurLLM
+from src import bd
+from src.candidatures import candidature, envoi, relance
+from src.destinataires import hunter
+from src.ia.llm_client import ErreurLLM
 
 STATUTS = ["envoyée", "relancée", "entretien", "refus", "sans suite"]
 
 
 def changer_statut(candidature_id: int, statut: str, message: str | None = None) -> None:
     with connexion() as c:
-        stockage.changer_statut(c, candidature_id, statut)
+        bd.changer_statut(c, candidature_id, statut)
     if message:
         st.toast(message)
 
@@ -31,9 +33,9 @@ def carte_relance(cand) -> None:
     with st.container(border=True):
         st.markdown(f"**{cand['nom']}** · {cand['canal']} : {cand['destinataire']}")
         st.caption(f"Envoyée le {date_lisible(cand['date_envoi'])} · sans réponse depuis {cand['jours_sans_reponse']} "
-                   f"jours · relance {cand['nb_relances'] + 1} sur {stockage.MAX_RELANCES}")
+                   f"jours · relance {cand['nb_relances'] + 1} sur {bd.MAX_RELANCES}")
         with connexion() as c:
-            brouillon = stockage.relance_en_attente(c, cand["id"])
+            brouillon = bd.relance_en_attente(c, cand["id"])
         par_outlook = (envoi.configure() and cand["canal"] == "email"
                        and ADRESSE_EMAIL.fullmatch(cand["destinataire"] or "") is not None)
         texte = None
@@ -63,13 +65,13 @@ def carte_relance(cand) -> None:
                             st.error(str(erreur))
                         else:
                             with connexion() as c:
-                                stockage.marquer_relance_envoyee(c, brouillon["id"], cand["id"])
+                                bd.marquer_relance_envoyee(c, brouillon["id"], cand["id"])
                             st.toast(f"Relance envoyée à {cand['destinataire']}")
                             st.rerun()
                 if st.button("Déjà envoyée à la main" if par_outlook else "Relance envoyée", key=f"envoyee-{brouillon['id']}",
                              type="secondary" if par_outlook else "primary"):
                     with connexion() as c:
-                        stockage.marquer_relance_envoyee(c, brouillon["id"], cand["id"])
+                        bd.marquer_relance_envoyee(c, brouillon["id"], cand["id"])
                     st.rerun()
                 if st.button("Réécrire", key=f"reecrire-{brouillon['id']}", type="tertiary", icon=":material/refresh:"):
                     rediger(cand)
@@ -108,18 +110,18 @@ def marquer_refus(en_cours: list) -> None:
         if st.button("Refusé", key="refus-valider", type="primary", disabled=not choix):
             with connexion() as c:
                 for candidature_id in choix:
-                    stockage.changer_statut(c, candidature_id, "refus")
+                    bd.changer_statut(c, candidature_id, "refus")
             st.toast(f"{pluriel(len(choix), 'refus', 'refus')} noté(s)")
             st.rerun()
 
 
 def page() -> None:
-    entete("Suivi", f"Chaque candidature envoyée, et sa relance proposée {stockage.DELAI_RELANCE_JOURS} jours après, "
-                    f"{stockage.MAX_RELANCES} fois au plus. Les relances par email sont rédigées d'avance chaque matin.")
+    entete("Suivi", f"Chaque candidature envoyée, et sa relance proposée {bd.DELAI_RELANCE_JOURS} jours après, "
+                    f"{bd.MAX_RELANCES} fois au plus. Les relances par email sont rédigées d'avance chaque matin.")
     with connexion() as c:
-        toutes = stockage.candidatures(c)
-        a_relancer = stockage.candidatures_a_relancer(c)
-        sans_brouillon = [x for x in a_relancer if stockage.relance_en_attente(c, x["id"]) is None]
+        toutes = bd.candidatures(c)
+        a_relancer = bd.candidatures_a_relancer(c)
+        sans_brouillon = [x for x in a_relancer if bd.relance_en_attente(c, x["id"]) is None]
 
     if not toutes:
         st.info("Aucune candidature pour l'instant : elles arrivent ici dès que tu en envoies une (page **À envoyer**) "
@@ -128,7 +130,7 @@ def page() -> None:
 
     colonnes = st.columns(5)
     colonnes[0].metric("Candidatures", len(toutes), border=True)
-    colonnes[1].metric("En attente de réponse", sum(x["statut"] in stockage.STATUTS_EN_COURS for x in toutes), border=True)
+    colonnes[1].metric("En attente de réponse", sum(x["statut"] in bd.STATUTS_EN_COURS for x in toutes), border=True)
     colonnes[2].metric("Entretiens", sum(x["statut"] == "entretien" for x in toutes), border=True)
     colonnes[3].metric("Refus", sum(x["statut"] == "refus" for x in toutes), border=True)
     colonnes[4].metric("À relancer", len(a_relancer), border=True)
@@ -139,7 +141,7 @@ def page() -> None:
         rediger_tout = bool(sans_brouillon) and st.button(
             f"Rédiger {pluriel(len(sans_brouillon), 'relance')}", icon=":material/auto_awesome:", key="rediger-toutes",
             help="Claude, effort bas, sans recherche web")
-        marquer_refus([x for x in toutes if x["statut"] in stockage.STATUTS_EN_COURS])
+        marquer_refus([x for x in toutes if x["statut"] in bd.STATUTS_EN_COURS])
     if rediger_tout:
         rediger_toutes(sans_brouillon)
     if a_relancer:
@@ -163,4 +165,4 @@ def page() -> None:
     with connexion() as c:
         for index, changement in modifications.items():
             if "Statut" in changement and toutes[int(index)]["statut"] != changement["Statut"]:
-                stockage.changer_statut(c, toutes[int(index)]["id"], changement["Statut"])
+                bd.changer_statut(c, toutes[int(index)]["id"], changement["Statut"])
