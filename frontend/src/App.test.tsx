@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from './App'
 
@@ -38,4 +38,15 @@ test("affiche le message de l'API quand il n'y a pas de profil", async () => {
   render(<App />)
 
   expect(await screen.findByRole('alert')).toHaveTextContent('importe ton CV')
+})
+
+test('recharge les offres quand on change la période', async () => {
+  const faux = vi.fn<typeof fetch>(() => Promise.resolve(new Response('[]')))
+  vi.stubGlobal('fetch', faux)
+
+  render(<App />)
+  fireEvent.change(screen.getByLabelText('Publiées depuis'), { target: { value: '3' } })
+
+  await waitFor(() => expect(faux).toHaveBeenLastCalledWith('/api/offres?jours=3'))
+  expect(faux).toHaveBeenCalledWith('/api/offres?jours=14')
 })
