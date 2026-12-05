@@ -21,10 +21,21 @@ class Compteurs(BaseModel):
 
 
 class Offre(BaseModel):
-    """Une offre de la liste, avec sa note."""
+    """Une offre notée pour le profil actuel : une carte de la page Offres."""
 
     offre_id: str
     titre: str
     entreprise: str | None
+    adresse: str | None
+    distance_km: float | None
+    url_candidature: str | None
+    source: str | None
+    date_publication: str
     score: int
+    score_technique: int
+    score_niveau: int
+    score_distance: int
+    score_rythme: int
     justification: str | None
+    points_forts: list[str]
+    points_vigilance: list[str]

@@ -2,30 +2,58 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from './App'
 
+import type { components } from './schema-api'
+
+type Offre = components['schemas']['Offre']
+
+// Une offre complète, avec des valeurs par défaut : chaque test ne précise que ce qui l'intéresse
+function offre(champs: Partial<Offre>): Offre {
+  return {
+    offre_id: 'a',
+    titre: 'Développeur',
+    entreprise: 'ika',
+    adresse: '75 - Paris',
+    distance_km: 12,
+    url_candidature: 'https://exemple.fr/offre',
+    source: 'France Travail',
+    date_publication: '2026-12-01T10:00:00Z',
+    score: 50,
+    score_technique: 50,
+    score_niveau: 50,
+    score_distance: 50,
+    score_rythme: 50,
+    justification: null,
+    points_forts: [],
+    points_vigilance: [],
+    ...champs,
+  }
+}
+
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
 test("affiche les offres renvoyées par l'API", async () => {
   const offres = [
-    {
+    offre({
       offre_id: 'a',
       titre: 'Développeur React',
-      entreprise: 'ika',
       score: 75,
       justification: 'Bon profil.',
-    },
-    { offre_id: 'b', titre: 'Développeur web', entreprise: '', score: 40, justification: null },
+      points_forts: ['Expérience React'],
+    }),
+    offre({ offre_id: 'b', titre: 'Développeur web', entreprise: '', score: 40 }),
   ]
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(offres))))
 
   render(<App />)
 
-  const lignes = await screen.findAllByRole('listitem')
-  expect(lignes).toHaveLength(2)
-  expect(lignes[0]).toHaveTextContent('75 : Développeur React')
-  expect(lignes[1]).toHaveTextContent('Entreprise non communiquée')
-  expect(lignes[0]).toHaveTextContent('Bon profil.')
+  const cartes = await screen.findAllByRole('article')
+  expect(cartes).toHaveLength(2)
+  expect(cartes[0]).toHaveTextContent('75 : Développeur React')
+  expect(cartes[0]).toHaveTextContent('Bon profil.')
+  expect(cartes[0]).toHaveTextContent('Expérience React')
+  expect(cartes[1]).toHaveTextContent('Entreprise non communiquée')
 })
 
 test("affiche le message de l'API quand il n'y a pas de profil", async () => {

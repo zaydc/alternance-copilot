@@ -81,9 +81,14 @@ export interface components {
              */
             a_relancer: number;
         };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
         /**
          * Offre
-         * @description Une offre de la liste, avec sa note.
+         * @description Une offre notée pour le profil actuel : une carte de la page Offres.
          */
         Offre: {
             /** Offre Id */
@@ -92,10 +97,32 @@ export interface components {
             titre: string;
             /** Entreprise */
             entreprise: string | null;
+            /** Adresse */
+            adresse: string | null;
+            /** Distance Km */
+            distance_km: number | null;
+            /** Url Candidature */
+            url_candidature: string | null;
+            /** Source */
+            source: string | null;
+            /** Date Publication */
+            date_publication: string;
             /** Score */
             score: number;
+            /** Score Technique */
+            score_technique: number;
+            /** Score Niveau */
+            score_niveau: number;
+            /** Score Distance */
+            score_distance: number;
+            /** Score Rythme */
+            score_rythme: number;
             /** Justification */
             justification: string | null;
+            /** Points Forts */
+            points_forts: string[];
+            /** Points Vigilance */
+            points_vigilance: string[];
         };
         /** Sante */
         Sante: {
@@ -105,6 +132,19 @@ export interface components {
              * @constant
              */
             statut: "ok";
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
     };
     responses: never;
@@ -137,7 +177,9 @@ export interface operations {
     };
     lister_offres_api_offres_get: {
         parameters: {
-            query?: never;
+            query?: {
+                jours?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -151,6 +193,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Offre"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

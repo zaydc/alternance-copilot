@@ -1,5 +1,7 @@
 """Offres collectées et notées (page Offres)."""
 
+import json
+import sqlite3
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, status
@@ -12,6 +14,15 @@ from src.candidat.profil import profil_en_cache
 router = APIRouter(tags=["offres"])
 
 
+def en_reponse(offre: sqlite3.Row) -> dict:
+    """Une ligne de la base, prête à envoyer : les listes stockées en JSON sont décodées."""
+    return {
+        **dict(offre),
+        "points_forts": json.loads(offre["points_forts"]),
+        "points_vigilance": json.loads(offre["points_vigilance"]),
+    }
+
+
 @router.get("/offres")
 def lister_offres(jours: Annotated[int, Query(ge=1, le=bd.AGE_MAX_JOURS)] = bd.AGE_MAX_JOURS) -> list[Offre]:
     profil = profil_en_cache()
@@ -20,4 +31,4 @@ def lister_offres(jours: Annotated[int, Query(ge=1, le=bd.AGE_MAX_JOURS)] = bd.A
     _, hash_profil = profil
     with ouvrir_base() as c:
         offres = bd.classement(c, hash_profil, jours)
-    return [dict(offre) for offre in offres]
+    return [en_reponse(offre) for offre in offres]

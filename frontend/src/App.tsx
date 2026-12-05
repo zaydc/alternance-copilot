@@ -33,17 +33,47 @@ export default function App() {
         </select>
       </label>
       {erreur && <p role="alert">{erreur}</p>}
-      <ul>
+      <div>
         {offres.map((offre) => (
-          <li key={offre.offre_id}>
-            {offre.score} : {offre.titre}
-            <br />
-            {offre.entreprise || 'Entreprise non communiquée'}
-            <br />
-            {offre.justification}
-          </li>
+          <CarteOffre key={offre.offre_id} offre={offre} />
+        ))}
+      </div>
+    </main>
+  )
+}
+
+function CarteOffre({ offre }: { offre: Offre }) {
+  return (
+    <article>
+      <h2>
+        {offre.score} : {offre.titre}
+      </h2>
+      <p>
+        {offre.entreprise || 'Entreprise non communiquée'}, {offre.adresse}, à {offre.distance_km}{' '}
+        km (via {offre.source})
+      </p>
+      <p>{offre.justification}</p>
+      <p>
+        Technique {offre.score_technique}, niveau {offre.score_niveau}, distance{' '}
+        {offre.score_distance}, rythme {offre.score_rythme}
+      </p>
+      <h3>Points forts</h3>
+      <ul>
+        {offre.points_forts.map((point) => (
+          <li key={point}>{point}</li>
         ))}
       </ul>
-    </main>
+      <h3>Points de vigilance</h3>
+      <ul>
+        {offre.points_vigilance.map((point) => (
+          <li key={point}>{point}</li>
+        ))}
+      </ul>
+      {offre.url_candidature && (
+        <a href={offre.url_candidature} target="_blank" rel="noreferrer">
+          Voir l'offre
+        </a>
+      )}
+    </article>
   )
 }
