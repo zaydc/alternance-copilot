@@ -27,3 +27,15 @@ test("affiche les offres renvoyées par l'API", async () => {
   expect(lignes[1]).toHaveTextContent('Entreprise non communiquée')
   expect(lignes[0]).toHaveTextContent('Bon profil.')
 })
+
+test("affiche le message de l'API quand il n'y a pas de profil", async () => {
+  const erreur = { detail: 'Aucun profil : importe ton CV depuis la page Profil.' }
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(new Response(JSON.stringify(erreur), { status: 409 })),
+  )
+
+  render(<App />)
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('importe ton CV')
+})
