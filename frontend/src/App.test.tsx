@@ -8,8 +8,14 @@ afterEach(() => {
 
 test("affiche les offres renvoyées par l'API", async () => {
   const offres = [
-    { id: 'a', titre: 'Développeur React', entreprise: 'ika', score: 75 },
-    { id: 'b', titre: 'Développeur web', entreprise: '', score: null },
+    {
+      offre_id: 'a',
+      titre: 'Développeur React',
+      entreprise: 'ika',
+      score: 75,
+      justification: 'Bon profil.',
+    },
+    { offre_id: 'b', titre: 'Développeur web', entreprise: '', score: 40, justification: null },
   ]
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(offres))))
 
@@ -18,6 +24,6 @@ test("affiche les offres renvoyées par l'API", async () => {
   const lignes = await screen.findAllByRole('listitem')
   expect(lignes).toHaveLength(2)
   expect(lignes[0]).toHaveTextContent('75 : Développeur React')
-  expect(lignes[1]).toHaveTextContent('? : Développeur web')
   expect(lignes[1]).toHaveTextContent('Entreprise non communiquée')
+  expect(lignes[0]).toHaveTextContent('Bon profil.')
 })

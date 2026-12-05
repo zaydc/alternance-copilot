@@ -86,17 +86,16 @@ export interface components {
          * @description Une offre de la liste, avec sa note.
          */
         Offre: {
-            /** Id */
-            id: string;
+            /** Offre Id */
+            offre_id: string;
             /** Titre */
             titre: string;
             /** Entreprise */
             entreprise: string | null;
-            /**
-             * Score
-             * @description Note sur 100 ; null si l'offre n'est pas encore notée
-             */
-            score: number | null;
+            /** Score */
+            score: number;
+            /** Justification */
+            justification: string | null;
         };
         /** Sante */
         Sante: {

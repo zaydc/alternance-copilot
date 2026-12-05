@@ -17,10 +17,12 @@ export default function App() {
       <h1>Offres</h1>
       <ul>
         {offres.map((offre) => (
-          <li key={offre.id}>
-            {offre.score ?? '?'} : {offre.titre}
+          <li key={offre.offre_id}>
+            {offre.score} : {offre.titre}
             <br />
             {offre.entreprise || 'Entreprise non communiquée'}
+            <br />
+            {offre.justification}
           </li>
         ))}
       </ul>

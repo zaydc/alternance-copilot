@@ -23,7 +23,8 @@ class Compteurs(BaseModel):
 class Offre(BaseModel):
     """Une offre de la liste, avec sa note."""
 
-    id: str
+    offre_id: str
     titre: str
     entreprise: str | None
-    score: int | None = Field(description="Note sur 100 ; null si l'offre n'est pas encore notée")
+    score: int
+    justification: str | None
