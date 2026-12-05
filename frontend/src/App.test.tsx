@@ -51,10 +51,31 @@ test("affiche les offres renvoyées par l'API", async () => {
 
   const cartes = await screen.findAllByRole('article')
   expect(cartes).toHaveLength(2)
-  expect(cartes[0]).toHaveTextContent('75 : Développeur React')
-  expect(cartes[0]).toHaveTextContent('Bon profil.')
-  expect(cartes[0]).toHaveTextContent('Expérience React')
+  expect(cartes[0]).toHaveTextContent('Développeur React')
+  expect(cartes[0]).toHaveTextContent('75/100')
   expect(cartes[1]).toHaveTextContent('Entreprise non communiquée')
+  // La première offre est choisie d'office : son détail s'affiche à droite
+  const detail = screen.getByRole('region', { name: "Détail de l'offre" })
+  expect(detail).toHaveTextContent('Bon profil.')
+  expect(detail).toHaveTextContent('Expérience React')
+})
+
+test("affiche le détail de l'offre choisie", async () => {
+  const offres = [
+    offre({ offre_id: 'a', titre: 'Développeur React', justification: 'Bon profil.' }),
+    offre({ offre_id: 'b', titre: 'Développeur web', justification: 'Trop loin.' }),
+  ]
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(offres))),
+  )
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Développeur web' }))
+
+  const detail = screen.getByRole('region', { name: "Détail de l'offre" })
+  expect(detail).toHaveTextContent('Trop loin.')
+  expect(detail).not.toHaveTextContent('Bon profil.')
 })
 
 test("affiche le message de l'API quand il n'y a pas de profil", async () => {
