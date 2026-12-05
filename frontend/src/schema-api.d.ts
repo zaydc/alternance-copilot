@@ -24,6 +24,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/offres": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lister Offres */
+        get: operations["lister_offres_api_offres_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sante": {
         parameters: {
             query?: never;
@@ -64,6 +81,23 @@ export interface components {
              */
             a_relancer: number;
         };
+        /**
+         * Offre
+         * @description Une offre de la liste, avec sa note.
+         */
+        Offre: {
+            /** Id */
+            id: string;
+            /** Titre */
+            titre: string;
+            /** Entreprise */
+            entreprise: string | null;
+            /**
+             * Score
+             * @description Note sur 100 ; null si l'offre n'est pas encore notée
+             */
+            score: number | null;
+        };
         /** Sante */
         Sante: {
             /**
@@ -98,6 +132,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Compteurs"];
+                };
+            };
+        };
+    };
+    lister_offres_api_offres_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Offre"][];
                 };
             };
         };

@@ -18,3 +18,12 @@ class Compteurs(BaseModel):
 
     a_envoyer: int = Field(description="Candidatures préparées par Claude, prêtes à partir")
     a_relancer: int = Field(description="Candidatures sans réponse dont la relance est due")
+
+
+class Offre(BaseModel):
+    """Une offre de la liste, avec sa note."""
+
+    id: str
+    titre: str
+    entreprise: str | None
+    score: int | None = Field(description="Note sur 100 ; null si l'offre n'est pas encore notée")

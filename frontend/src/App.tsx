@@ -1,21 +1,29 @@
 import { useEffect, useState } from 'react'
+import type { components } from './schema-api'
 
-type EtatApi = 'vérification…' | 'ok' | 'injoignable'
+type Offre = components['schemas']['Offre']
 
-// Point de départ : vérifie seulement que le front joint l'API (proxy Vite vers FastAPI). À remplacer.
 export default function App() {
-  const [api, setApi] = useState<EtatApi>('vérification…')
+  const [offres, setOffres] = useState<Offre[]>([])
 
   useEffect(() => {
-    fetch('/api/sante')
-      .then((reponse) => setApi(reponse.ok ? 'ok' : 'injoignable'))
-      .catch(() => setApi('injoignable'))
+    fetch('/api/offres')
+      .then((reponse) => reponse.json())
+      .then((donnees: Offre[]) => setOffres(donnees))
   }, [])
 
   return (
     <main>
-      <h1>Alternance Copilot</h1>
-      <p>API : {api}</p>
+      <h1>Offres</h1>
+      <ul>
+        {offres.map((offre) => (
+          <li key={offre.id}>
+            {offre.score ?? '?'} : {offre.titre}
+            <br />
+            {offre.entreprise || 'Entreprise non communiquée'}
+          </li>
+        ))}
+      </ul>
     </main>
   )
 }
