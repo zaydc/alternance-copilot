@@ -41,6 +41,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/offres/{offre_id}/candidature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Postuler
+         * @description « J'ai postulé » : enregistre une candidature faite sur le site de l'offre, pour suivre sa relance.
+         */
+        post: operations["postuler_api_offres__offre_id__candidature_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sante": {
         parameters: {
             query?: never;
@@ -65,6 +85,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * Candidature
+         * @description Une candidature enregistrée, pour suivre sa relance.
+         */
+        Candidature: {
+            /** Id */
+            id: number;
+            /** Statut */
+            statut: string;
+            /** Date Envoi */
+            date_envoi: string;
+        };
         /**
          * Compteurs
          * @description Ce qui attend l'utilisateur, affiché dans la navigation quelle que soit la page.
@@ -123,6 +155,7 @@ export interface components {
             points_forts: string[];
             /** Points Vigilance */
             points_vigilance: string[];
+            candidature: components["schemas"]["Candidature"] | null;
         };
         /** Sante */
         Sante: {
@@ -193,6 +226,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Offre"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    postuler_api_offres__offre_id__candidature_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offre_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Candidature"];
                 };
             };
             /** @description Validation Error */

@@ -20,6 +20,14 @@ class Compteurs(BaseModel):
     a_relancer: int = Field(description="Candidatures sans réponse dont la relance est due")
 
 
+class Candidature(BaseModel):
+    """Une candidature enregistrée, pour suivre sa relance."""
+
+    id: int
+    statut: str
+    date_envoi: str
+
+
 class Offre(BaseModel):
     """Une offre notée pour le profil actuel : une carte de la page Offres."""
 
@@ -39,3 +47,4 @@ class Offre(BaseModel):
     justification: str | None
     points_forts: list[str]
     points_vigilance: list[str]
+    candidature: Candidature | None

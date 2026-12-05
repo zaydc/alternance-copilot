@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { components } from './schema-api'
 
 type Offre = components['schemas']['Offre']
+type Candidature = components['schemas']['Candidature']
 
 export default function App() {
   const [offres, setOffres] = useState<Offre[]>([])
@@ -20,6 +21,11 @@ export default function App() {
     }
     charger().catch(() => setErreur("L'API ne répond pas."))
   }, [jours])
+  function marquerPostulee(offreId: string, candidature: Candidature) {
+    setOffres(
+      offres.map((offre) => (offre.offre_id === offreId ? { ...offre, candidature } : offre)),
+    )
+  }
 
   return (
     <main>
@@ -35,14 +41,31 @@ export default function App() {
       {erreur && <p role="alert">{erreur}</p>}
       <div>
         {offres.map((offre) => (
-          <CarteOffre key={offre.offre_id} offre={offre} />
+          <CarteOffre
+            key={offre.offre_id}
+            offre={offre}
+            onPostule={(candidature) => marquerPostulee(offre.offre_id, candidature)}
+          />
         ))}
       </div>
     </main>
   )
 }
 
-function CarteOffre({ offre }: { offre: Offre }) {
+function CarteOffre({
+  offre,
+  onPostule,
+}: {
+  offre: Offre
+  onPostule: (candidature: Candidature) => void
+}) {
+  async function postuler() {
+    const reponse = await fetch(`/api/offres/${offre.offre_id}/candidature`, { method: 'POST' })
+    if (reponse.ok) {
+      onPostule(await reponse.json())
+    }
+  }
+
   return (
     <article>
       <h2>
@@ -73,6 +96,16 @@ function CarteOffre({ offre }: { offre: Offre }) {
         <a href={offre.url_candidature} target="_blank" rel="noreferrer">
           Voir l'offre
         </a>
+      )}
+      {offre.candidature ? (
+        <p>
+          Postulé le {new Date(offre.candidature.date_envoi).toLocaleDateString('fr-FR')} (
+          {offre.candidature.statut})
+        </p>
+      ) : (
+        <button type="button" onClick={postuler}>
+          J'ai postulé
+        </button>
       )}
     </article>
   )

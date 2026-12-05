@@ -25,6 +25,7 @@ function offre(champs: Partial<Offre>): Offre {
     justification: null,
     points_forts: [],
     points_vigilance: [],
+    candidature: null,
     ...champs,
   }
 }
@@ -77,4 +78,19 @@ test('recharge les offres quand on change la période', async () => {
 
   await waitFor(() => expect(faux).toHaveBeenLastCalledWith('/api/offres?jours=3'))
   expect(faux).toHaveBeenCalledWith('/api/offres?jours=14')
+})
+
+test("« J'ai postulé » enregistre la candidature et affiche sa date", async () => {
+  const candidature = { id: 1, statut: 'envoyée', date_envoi: '2026-12-05T10:00:00+00:00' }
+  const faux = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(JSON.stringify([offre({ offre_id: 'a' })])))
+    .mockResolvedValueOnce(new Response(JSON.stringify(candidature), { status: 201 }))
+  vi.stubGlobal('fetch', faux)
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: "J'ai postulé" }))
+
+  expect(await screen.findByText('Postulé le 05/12/2026 (envoyée)')).toBeInTheDocument()
+  expect(faux).toHaveBeenLastCalledWith('/api/offres/a/candidature', { method: 'POST' })
 })
