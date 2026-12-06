@@ -115,3 +115,26 @@ test("« J'ai postulé » enregistre la candidature et affiche sa date", async (
   expect(await screen.findByText('Postulé le 05/12/2026 (envoyée)')).toBeInTheDocument()
   expect(faux).toHaveBeenLastCalledWith('/api/offres/a/candidature', { method: 'POST' })
 })
+
+test('les filtres masquent les offres postulées et les scores trop bas', async () => {
+  const candidature = { id: 1, statut: 'envoyée', date_envoi: '2026-12-05T10:00:00+00:00' }
+  const offres = [
+    offre({ offre_id: 'a', titre: 'Offre postulée', score: 80, candidature }),
+    offre({ offre_id: 'b', titre: 'Offre trop faible', score: 30 }),
+    offre({ offre_id: 'c', titre: 'Offre retenue', score: 70 }),
+  ]
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify(offres))),
+  )
+
+  render(<App />)
+  expect(await screen.findAllByRole('article')).toHaveLength(3)
+
+  fireEvent.click(screen.getByLabelText('Masquer les offres postulées'))
+  fireEvent.change(screen.getByLabelText('Score minimum'), { target: { value: '40' } })
+
+  const cartes = screen.getAllByRole('article')
+  expect(cartes).toHaveLength(1)
+  expect(cartes[0]).toHaveTextContent('Offre retenue')
+})

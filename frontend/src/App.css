@@ -79,6 +79,21 @@ select {
   letter-spacing: -0.01em;
 }
 
+.filtres {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.filtre input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 .filtre {
   display: flex;
   align-items: center;

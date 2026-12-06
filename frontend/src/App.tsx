@@ -10,6 +10,8 @@ export default function App() {
   const [erreur, setErreur] = useState<string | null>(null)
   const [jours, setJours] = useState(14)
   const [choisie, setChoisie] = useState<string | null>(null)
+  const [masquerPostulees, setMasquerPostulees] = useState(false)
+  const [scoreMin, setScoreMin] = useState(0)
 
   useEffect(() => {
     async function charger() {
@@ -31,29 +33,62 @@ export default function App() {
   }
 
   // L'offre affichée à droite : celle choisie, ou la première si elle n'est pas (plus) dans la liste
-  const offreChoisie = offres.find((offre) => offre.offre_id === choisie) ?? offres[0]
+  // Calculée à chaque affichage à partir des offres et des filtres : pas besoin d'un état de plus
+  const visibles = offres.filter(
+    (offre) => offre.score >= scoreMin && !(masquerPostulees && offre.candidature),
+  )
+
+  // L'offre affichée à droite : celle choisie, ou la première si elle n'est pas (plus) dans la liste
+  const offreChoisie = visibles.find((offre) => offre.offre_id === choisie) ?? visibles[0]
 
   return (
     <main className="page">
       <header className="entete">
         <h1>Offres</h1>
-        <label className="filtre">
-          <span>Publiées depuis</span>
-          <select value={jours} onChange={(evenement) => setJours(Number(evenement.target.value))}>
-            <option value={3}>3 jours</option>
-            <option value={7}>1 semaine</option>
-            <option value={14}>2 semaines</option>
-          </select>
-        </label>
+        <div className="filtres">
+          <label className="filtre">
+            <input
+              type="checkbox"
+              checked={masquerPostulees}
+              onChange={(evenement) => setMasquerPostulees(evenement.target.checked)}
+            />
+            <span>Masquer les offres postulées</span>
+          </label>
+          <label className="filtre">
+            <span>Score minimum</span>
+            <select
+              value={scoreMin}
+              onChange={(evenement) => setScoreMin(Number(evenement.target.value))}
+            >
+              <option value={0}>Tous</option>
+              <option value={40}>40 et plus</option>
+              <option value={60}>60 et plus</option>
+            </select>
+          </label>
+          <label className="filtre">
+            <span>Publiées depuis</span>
+            <select
+              value={jours}
+              onChange={(evenement) => setJours(Number(evenement.target.value))}
+            >
+              <option value={3}>3 jours</option>
+              <option value={7}>1 semaine</option>
+              <option value={14}>2 semaines</option>
+            </select>
+          </label>
+        </div>
       </header>
       {erreur && (
         <p role="alert" className="alerte">
           {erreur}
         </p>
       )}
+      {offres.length > 0 && visibles.length === 0 && (
+        <p className="alerte">Aucune offre ne correspond à ces filtres.</p>
+      )}
       <div className="offres">
         <div className="liste">
-          {offres.map((offre) => (
+          {visibles.map((offre) => (
             <CarteOffre
               key={offre.offre_id}
               offre={offre}
