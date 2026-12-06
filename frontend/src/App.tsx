@@ -12,6 +12,9 @@ export default function App() {
   const [choisie, setChoisie] = useState<string | null>(null)
   const [masquerPostulees, setMasquerPostulees] = useState(false)
   const [scoreMin, setScoreMin] = useState(0)
+  const [notationEnCours, setNotationEnCours] = useState(false)
+  const [bilan, setBilan] = useState<string | null>(null)
+  const [rechargement, setRechargement] = useState(0)
 
   useEffect(() => {
     async function charger() {
@@ -24,12 +27,32 @@ export default function App() {
       }
     }
     charger().catch(() => setErreur("L'API ne répond pas."))
-  }, [jours])
+  }, [jours, rechargement])
 
   function marquerPostulee(offreId: string, candidature: Candidature) {
     setOffres(
       offres.map((offre) => (offre.offre_id === offreId ? { ...offre, candidature } : offre)),
     )
+  }
+
+  async function noter() {
+    setNotationEnCours(true)
+    setBilan(null)
+    setErreur(null)
+    try {
+      const reponse = await fetch('/api/offres/notation', { method: 'POST' })
+      const donnees = await reponse.json()
+      if (reponse.ok) {
+        setBilan(bilanNotation(donnees.notees))
+        setRechargement(rechargement + 1)
+      } else {
+        setErreur(donnees.detail)
+      }
+    } catch {
+      setErreur("L'API ne répond pas.")
+    } finally {
+      setNotationEnCours(false)
+    }
   }
 
   // L'offre affichée à droite : celle choisie, ou la première si elle n'est pas (plus) dans la liste
@@ -44,7 +67,17 @@ export default function App() {
   return (
     <main className="page">
       <header className="entete">
-        <h1>Offres</h1>
+        <div className="entete-titre">
+          <h1>Offres</h1>
+          <button
+            type="button"
+            className="bouton bouton-principal"
+            onClick={noter}
+            disabled={notationEnCours}
+          >
+            {notationEnCours ? 'Notation en cours' : 'Noter les nouvelles offres'}
+          </button>
+        </div>
         <div className="filtres">
           <label className="filtre">
             <input
@@ -83,6 +116,12 @@ export default function App() {
           {erreur}
         </p>
       )}
+      {notationEnCours && (
+        <output className="alerte">
+          Claude note les nouvelles offres : environ 1 min 30 par lot de 10.
+        </output>
+      )}
+      {bilan && <output className="alerte">{bilan}</output>}
       {offres.length > 0 && visibles.length === 0 && (
         <p className="alerte">Aucune offre ne correspond à ces filtres.</p>
       )}
@@ -244,4 +283,11 @@ function Metadonnees({ offre }: { offre: Offre }) {
       {offre.source && <span>{offre.source}</span>}
     </p>
   )
+}
+
+function bilanNotation(notees: number) {
+  if (notees === 0) {
+    return 'Aucune nouvelle offre à noter.'
+  }
+  return notees === 1 ? '1 offre notée.' : `${notees} offres notées.`
 }

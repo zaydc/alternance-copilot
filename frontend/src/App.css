@@ -79,6 +79,12 @@ select {
   letter-spacing: -0.01em;
 }
 
+.entete-titre {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
 .filtres {
   display: flex;
   flex-wrap: wrap;
@@ -376,6 +382,11 @@ select {
 .bouton-principal:hover {
   background: var(--accent-survol);
   border-color: var(--accent-survol);
+}
+
+.bouton:disabled {
+  cursor: wait;
+  opacity: 0.6;
 }
 
 /* Écran étroit : une colonne, le détail sous la liste */

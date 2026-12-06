@@ -138,3 +138,19 @@ test('les filtres masquent les offres postulées et les scores trop bas', async 
   expect(cartes).toHaveLength(1)
   expect(cartes[0]).toHaveTextContent('Offre retenue')
 })
+
+test('« Noter » lance la notation puis recharge les offres', async () => {
+  const faux = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response('[]'))
+    .mockResolvedValueOnce(new Response(JSON.stringify({ notees: 1 })))
+    .mockResolvedValueOnce(new Response(JSON.stringify([offre({ titre: 'Offre notée' })])))
+  vi.stubGlobal('fetch', faux)
+
+  render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Noter les nouvelles offres' }))
+
+  expect(await screen.findByText('1 offre notée.')).toBeInTheDocument()
+  expect(await screen.findByRole('article')).toHaveTextContent('Offre notée')
+  expect(faux).toHaveBeenNthCalledWith(2, '/api/offres/notation', { method: 'POST' })
+})
