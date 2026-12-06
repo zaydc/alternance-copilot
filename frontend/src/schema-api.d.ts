@@ -161,6 +161,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/entreprises": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister
+         * @description Les entreprises de la dernière collecte, de la plus proche à la plus lointaine. Les filtres se font dans la
+         *     page : environ 1 300 lignes, une seule requête.
+         */
+        get: operations["lister_api_entreprises_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/a-envoyer": {
         parameters: {
             query?: never;
@@ -284,6 +305,27 @@ export interface paths {
          *     202 Accepted : la demande est acceptée, mais le travail se fait après la réponse.
          */
         post: operations["preparer_en_plus_api_preparation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entreprises/preparation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preparer Selection
+         * @description « Préparer avec Claude » sur les entreprises cochées dans la page Entreprises. L'API ne fait pas confiance à
+         *     la page : celles déjà rédigées, contactées ou en file sont ignorées.
+         */
+        post: operations["preparer_selection_api_entreprises_preparation_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -499,6 +541,41 @@ export interface components {
              * @description Une lettre de motivation rédigée pour l'entreprise est à télécharger
              */
             lettre: boolean;
+        };
+        /**
+         * Entreprise
+         * @description Une ligne du tableau de la page Entreprises.
+         */
+        Entreprise: {
+            /** Id */
+            id: string;
+            /** Nom */
+            nom: string;
+            /** Ville */
+            ville: string | null;
+            /** Distance Km */
+            distance_km: number;
+            /** Taille */
+            taille: string | null;
+            /**
+             * Effectif Min
+             * @description « 50-99 » → 50 : pour filtrer par effectif
+             */
+            effectif_min: number | null;
+            /** Categorie */
+            categorie: string | null;
+            /** Secteur */
+            secteur: string | null;
+            /**
+             * Etat
+             * @enum {string}
+             */
+            etat: "nouvelle" | "en file" | "en préparation" | "prête" | "envoyée" | "écartée" | "échec";
+            /**
+             * Preparable
+             * @description Claude peut la préparer : ni rédigée, ni contactée, ni déjà en file
+             */
+            preparable: boolean;
         };
         /**
          * EtatPreparation
@@ -875,6 +952,26 @@ export interface operations {
             };
         };
     };
+    lister_api_entreprises_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Entreprise"][];
+                };
+            };
+        };
+    };
     a_envoyer_api_a_envoyer_get: {
         parameters: {
             query?: never;
@@ -1049,6 +1146,39 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["DemandePreparation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EtatPreparation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preparer_selection_api_entreprises_preparation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Selection"];
             };
         };
         responses: {

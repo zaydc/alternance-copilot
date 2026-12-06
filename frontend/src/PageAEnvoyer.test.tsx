@@ -1,12 +1,12 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import PageAEnvoyer from './PageAEnvoyer'
+import { simulerApi, type Reponse } from './simulerApi'
 
 import type { components } from './schema-api'
 
 type Dossier = components['schemas']['Dossier']
 type Preparation = components['schemas']['EtatPreparation']
-type Reponse = { status?: number; corps?: unknown }
 
 const REPOS: Preparation = { en_cours: null, en_attente: 0, raison_attente: null, terminees: 0 }
 
@@ -36,23 +36,6 @@ function dossier(champs: Partial<Dossier>): Dossier {
     lettre: false,
     ...champs,
   }
-}
-
-// Une fausse API : pour chaque route (« méthode url »), ses réponses dans l'ordre, la dernière se répète.
-// Une Response neuve à chaque appel : son corps ne se lit qu'une fois
-function simulerApi(routes: Record<string, Reponse[]>) {
-  const faux = vi.fn<typeof fetch>(async (url, init) => {
-    const route = `${init?.method ?? 'GET'} ${String(url)}`
-    const reponses = routes[route]
-    if (!reponses) {
-      throw new Error(`Route non simulée : ${route}`)
-    }
-    const reponse: Reponse = (reponses.length > 1 ? reponses.shift() : reponses[0]) ?? {}
-    const { status = 200, corps } = reponse
-    return new Response(corps === undefined ? null : JSON.stringify(corps), { status })
-  })
-  vi.stubGlobal('fetch', faux)
-  return faux
 }
 
 // La file donnée, Claude au repos, et les autres routes utiles au test

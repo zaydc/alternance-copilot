@@ -253,6 +253,7 @@ select {
   cursor: pointer;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 
 .carte-titre button::after {
@@ -615,4 +616,64 @@ select {
     position: static;
     max-height: none;
   }
+}
+
+/* Page Entreprises : vues, barre de sélection et tableau à cocher */
+.champ-recherche {
+  width: 220px;
+}
+
+.vues {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 3px;
+  margin-bottom: 16px;
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: 8px;
+}
+
+.vues button {
+  padding: 6px 12px;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: var(--texte-secondaire);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.vues button[aria-pressed='true'] {
+  background: var(--tag-fond);
+  color: var(--texte);
+  font-weight: 500;
+}
+
+.vues button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.barre-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  margin-bottom: 12px;
+  font-size: 14px;
+}
+
+.tableau input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* Distance, effectif : une seule ligne, le secteur prend le reste de la place */
+.tableau .sans-retour {
+  white-space: nowrap;
 }

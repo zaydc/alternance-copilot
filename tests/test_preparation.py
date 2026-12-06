@@ -31,10 +31,13 @@ def test_preparer_en_plus(client: TestClient, lancements: list[int]) -> None:
         entreprises.append({"id": "prep-petite", "nom": "Petite", "distance_km": 0.05, "taille": "10-19"})
         bd.enregistrer(c, "entreprises", entreprises, COLLECTE)
 
+    # La base est partagée par tous les tests : on compare à l'état d'avant
+    avant = client.get("/api/preparation").json()
+
     reponse = client.post("/api/preparation", json={"nombre": 5})
 
     assert reponse.status_code == 202
-    assert reponse.json()["en_attente"] == 5
+    assert reponse.json()["en_attente"] == avant["en_attente"] + 5
     assert lancements == [1]
     with closing(bd.connecter()) as c:
         en_file = [e["id"] for e in entreprises if bd.statut_preparation(c, e["id"]) == "en attente"]
@@ -95,3 +98,54 @@ def test_etat(client: TestClient) -> None:
     # Une préparation finie : la page sait qu'il faut relire la file
     assert apres["en_cours"] is None
     assert apres["terminees"] == avant["terminees"] + 1
+
+
+def test_preparer_selection(client: TestClient, lancements: list[int]) -> None:
+    with closing(bd.connecter()) as c:
+        bd.enregistrer(
+            c,
+            "entreprises",
+            [
+                {"id": "choix-libre", "nom": "Libre", "distance_km": 60.0},
+                {"id": "choix-prete", "nom": "Prete", "distance_km": 61.0},
+            ],
+            COLLECTE,
+        )
+        bd.enregistrer_email(
+            c,
+            {
+                "entreprise_id": "choix-prete",
+                "date": bd.maintenant(),
+                "objet": "Objet",
+                "corps": "Corps",
+                "personnalise": 1,
+            },
+        )
+
+    reponse = client.post("/api/entreprises/preparation", json={"entreprise_ids": ["choix-libre", "choix-prete"]})
+    # La seconde fois, la libre est en file et la prête déjà rédigée : il n'y a plus rien à préparer
+    encore = client.post("/api/entreprises/preparation", json={"entreprise_ids": ["choix-libre", "choix-prete"]})
+
+    assert reponse.status_code == 202
+    assert lancements == [1]
+    with closing(bd.connecter()) as c:
+        assert bd.statut_preparation(c, "choix-libre") == "en attente"
+        assert bd.statut_preparation(c, "choix-prete") is None
+    assert encore.status_code == 409
+
+
+def test_preparer_selection_bornee(client: TestClient, lancements: list[int]) -> None:
+    with closing(bd.connecter()) as c:
+        bd.enregistrer(
+            c,
+            "entreprises",
+            [{"id": f"lot-{rang}", "nom": f"Lot {rang}", "distance_km": 70.0 + rang} for rang in range(11)],
+            COLLECTE,
+        )
+
+    reponse = client.post(
+        "/api/entreprises/preparation", json={"entreprise_ids": [f"lot-{rang}" for rang in range(11)]}
+    )
+
+    assert reponse.status_code == 422
+    assert lancements == []

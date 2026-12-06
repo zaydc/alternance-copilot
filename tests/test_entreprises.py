@@ -186,3 +186,33 @@ def test_sans_cv(client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: 
     assert dossier["cv"] is None
     assert reponse.status_code == 404
     assert reponse.json()["detail"] == "Aucun CV à joindre : importe ton CV dans Profil."
+
+
+def test_lister_entreprises(client: TestClient) -> None:
+    # À 90 km : loin des entreprises que test_preparation.py attend en tête de la sélection automatique
+    nouvelle = ajouter_entreprise("Liste nouvelle", 90.2)
+    prete = ajouter_entreprise("Liste prete", 90.3, {})
+    envoyee = ajouter_entreprise("Liste envoyee", 90.4, {})
+    ecartee = ajouter_entreprise("Liste ecartee", 90.5)
+    en_file = ajouter_entreprise("Liste en file", 90.6)
+    with closing(bd.connecter()) as c:
+        c.execute("UPDATE entreprises SET taille = '50-99', ville = 'SAINT-MANDE' WHERE id = ?", (nouvelle,))
+        c.commit()
+        bd.ecarter_entreprises(c, [ecartee])
+        bd.demander_preparations(c, [en_file])
+    client.post(f"/api/entreprises/{envoyee}/candidature", json={"canal": "formulaire", "destinataire": "site"})
+
+    entreprises = {e["id"]: e for e in client.get("/api/entreprises").json()}
+
+    assert {
+        i: (entreprises[i]["etat"], entreprises[i]["preparable"]) for i in (nouvelle, prete, envoyee, ecartee, en_file)
+    } == {
+        nouvelle: ("nouvelle", True),
+        prete: ("prête", False),
+        envoyee: ("envoyée", False),
+        # Écartée sans email : on peut changer d'avis et la faire préparer
+        ecartee: ("écartée", True),
+        en_file: ("en file", False),
+    }
+    assert entreprises[nouvelle]["effectif_min"] == 50
+    assert entreprises[nouvelle]["ville"] == "Saint-Mande"

@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import FileResponse
 
 from api.base import ouvrir_base
-from api.schemas import Candidature, Dossier, NouvelleCandidature, Selection
+from api.schemas import Candidature, Dossier, Entreprise, NouvelleCandidature, Selection
 from src import bd
 from src.candidat.profil import CHEMIN_CV
 from src.candidatures import preparation
@@ -116,6 +116,54 @@ def dossier(c: sqlite3.Connection, entreprise: sqlite3.Row) -> dict:
         "cv": None if cv is None else "adapte" if cv[1] else "profil",
         "lettre": lettre_a_joindre(c, entreprise["id"]) is not None,
     }
+
+
+def etat_entreprise(entreprise: sqlite3.Row) -> str:
+    """Où en est l'entreprise, de « nouvelle » à « envoyée »."""
+    if entreprise["nb_candidatures"]:
+        return "envoyée"
+    if entreprise["preparation"] == "écartée":
+        return "écartée"
+    if entreprise["preparation"] == "en cours":
+        return "en préparation"
+    if entreprise["preparation"] == "en attente":
+        return "en file"
+    if entreprise["nb_emails"]:
+        return "prête"
+    return "échec" if entreprise["preparation"] == "échec" else "nouvelle"
+
+
+def preparable(entreprise: sqlite3.Row) -> bool:
+    """Claude peut la préparer : pas encore d'email rédigé, jamais contactée, pas déjà en file. Une entreprise
+    écartée ou en échec peut l'être à nouveau."""
+    return (
+        not entreprise["nb_emails"]
+        and not entreprise["nb_candidatures"]
+        and entreprise["preparation"] not in ("en attente", "en cours")
+    )
+
+
+@router.get("/entreprises")
+def lister() -> list[Entreprise]:
+    """Les entreprises de la dernière collecte, de la plus proche à la plus lointaine. Les filtres se font dans la
+    page : environ 1 300 lignes, une seule requête."""
+    with ouvrir_base() as c:
+        entreprises = bd.lister_entreprises(c)
+    return [
+        {
+            "id": e["id"],
+            "nom": e["nom"],
+            "ville": e["ville"].title() if e["ville"] else None,
+            "distance_km": e["distance_km"],
+            "taille": e["taille"],
+            "effectif_min": preparation.effectif_minimum(e["taille"]),
+            "categorie": e["categorie"],
+            "secteur": e["secteur"],
+            "etat": etat_entreprise(e),
+            "preparable": preparable(e),
+        }
+        for e in entreprises
+    ]
 
 
 @router.get("/a-envoyer")

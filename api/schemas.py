@@ -136,6 +136,21 @@ class Dossier(BaseModel):
     lettre: bool = Field(description="Une lettre de motivation rédigée pour l'entreprise est à télécharger")
 
 
+class Entreprise(BaseModel):
+    """Une ligne du tableau de la page Entreprises."""
+
+    id: str
+    nom: str
+    ville: str | None
+    distance_km: float
+    taille: str | None
+    effectif_min: int | None = Field(description="« 50-99 » → 50 : pour filtrer par effectif")
+    categorie: str | None
+    secteur: str | None
+    etat: Literal["nouvelle", "en file", "en préparation", "prête", "envoyée", "écartée", "échec"]
+    preparable: bool = Field(description="Claude peut la préparer : ni rédigée, ni contactée, ni déjà en file")
+
+
 class NouvelleCandidature(BaseModel):
     """Corps de POST /api/entreprises/{id}/candidature : par où la candidature est partie, et vers qui."""
 

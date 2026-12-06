@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { effectif } from './format'
 import type { components } from './schema-api'
 
 type Dossier = components['schemas']['Dossier']
@@ -499,9 +500,4 @@ function Metadonnees({ dossier }: { dossier: Dossier }) {
       {dossier.categorie && <span>{dossier.categorie}</span>}
     </p>
   )
-}
-
-// « 50-99 » → « 50 à 99 salariés »
-function effectif(taille: string | null) {
-  return taille ? `${taille.replace('-', ' à ')} salariés` : 'effectif inconnu'
 }
