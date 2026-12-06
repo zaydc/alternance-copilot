@@ -5,6 +5,10 @@ import { simulerApi } from './simulerApi'
 
 import type { components } from './schema-api'
 
+// Le bloc Automatisation a ses propres tests (Automatisation.test.tsx) : remplacé ici par un composant vide,
+// pour que ces tests ne parlent que du profil
+vi.mock('./Automatisation', () => ({ default: () => null }))
+
 type EtatProfil = components['schemas']['EtatProfil']
 type Profil = components['schemas']['Profil']
 

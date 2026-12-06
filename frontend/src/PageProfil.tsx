@@ -1,6 +1,8 @@
 // La page Profil : le CV importé, ce que Claude en a extrait, et ce qui accompagne les candidatures
-// (compléments, signature, modèle du CV adapté). Pas de formulaire figé : la page montre ce que le CV contient
+// (compléments, signature, modèle du CV adapté), et ce qui tourne tout seul. Pas de formulaire figé : la page
+// montre ce que le CV contient
 import { useEffect, useState } from 'react'
+import Automatisation from './Automatisation'
 import type { components } from './schema-api'
 
 type EtatProfil = components['schemas']['EtatProfil']
@@ -76,7 +78,9 @@ export default function PageProfil() {
     <main className="page profil">
       <header className="entete">
         <h1>Profil</h1>
-        <p className="meta">Ce que Claude sait de toi. Tout reste sur ce PC, dans data/.</p>
+        <p className="meta">
+          Ce que Claude sait de toi, et ce qui tourne tout seul. Tout reste sur ce PC, dans data/.
+        </p>
       </header>
       {erreur && (
         <p role="alert" className="alerte">
@@ -189,6 +193,8 @@ export default function PageProfil() {
                 }
               />
             </section>
+
+            <Automatisation />
           </div>
         </div>
       )}

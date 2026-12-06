@@ -359,3 +359,40 @@ class TexteLibre(BaseModel):
     """Corps de PUT /api/profil/complements et /api/profil/signature."""
 
     texte: str = Field(max_length=10_000)
+
+
+# ---------------------------------------------------------------- Automatisation : la tâche du matin, la collecte
+
+
+class Execution(BaseModel):
+    """Un passage de la tâche automatique (table executions)."""
+
+    date: str
+    origine: str = Field(description="planifiée (tâche du matin) ou application (rattrapage à l'ouverture)")
+    nouvelles_offres: int | None
+    offres_notees: int | None = Field(description="None : pas de notation prévue ce jour-là")
+    entreprises_preparees: int | None = Field(description="None : pas de préparation lors de ce passage")
+    erreur: str | None
+
+
+class EtatAutomatisation(BaseModel):
+    """Ce qui tourne tout seul, et quand cela a tourné pour la dernière fois."""
+
+    tache_active: bool = Field(description="La tâche du matin est inscrite dans le Planificateur de tâches Windows")
+    jours_notation: list[str] = Field(description="Jours où la tâche fait noter les offres par Claude")
+    stock_cible: int = Field(description="Candidatures prêtes que Claude maintient d'avance")
+    preparations_max_jour: int = Field(description="Plafond quotidien de préparations, pour ménager le quota Claude")
+    preparations_du_jour: int
+    derniere_collecte: str | None = Field(description="None : aucune collecte encore")
+    derniere_execution: Execution | None
+
+
+class BilanCollecte(BaseModel):
+    """Bilan de « Collecter maintenant »."""
+
+    offres: int
+    offres_sites: int = Field(description="Dont les offres des sites d'emploi (Welcome to the Jungle, Apec...)")
+    nouvelles_offres: int
+    entreprises: int
+    nouvelles_entreprises: int
+    avertissement: str | None = Field(description="Une source d'appoint n'a pas répondu : le reste est enregistré")

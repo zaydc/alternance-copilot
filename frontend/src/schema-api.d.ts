@@ -669,6 +669,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/automatisation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Etat
+         * @description La tâche du matin (active ou non) et son dernier passage. Gratuit, sans appel à Claude.
+         */
+        get: operations["etat_api_automatisation_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/collecte": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Collecter
+         * @description « Collecter maintenant » : offres et entreprises de toutes les sources (≈ 2 min 30, sans quota Claude).
+         *     La requête attend la fin de la collecte, comme « Noter ».
+         */
+        post: operations["collecter_api_collecte_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sante": {
         parameters: {
             query?: never;
@@ -780,6 +821,30 @@ export interface components {
              * @description Vérification : valid, accept_all, invalid, webmail ou inconnu
              */
             statut: string;
+        };
+        /**
+         * BilanCollecte
+         * @description Bilan de « Collecter maintenant ».
+         */
+        BilanCollecte: {
+            /** Offres */
+            offres: number;
+            /**
+             * Offres Sites
+             * @description Dont les offres des sites d'emploi (Welcome to the Jungle, Apec...)
+             */
+            offres_sites: number;
+            /** Nouvelles Offres */
+            nouvelles_offres: number;
+            /** Entreprises */
+            entreprises: number;
+            /** Nouvelles Entreprises */
+            nouvelles_entreprises: number;
+            /**
+             * Avertissement
+             * @description Une source d'appoint n'a pas répondu : le reste est enregistré
+             */
+            avertissement: string | null;
         };
         /** Body_importer_cv_api_profil_cv_put */
         Body_importer_cv_api_profil_cv_put: {
@@ -1080,6 +1145,40 @@ export interface components {
             preparable: boolean;
         };
         /**
+         * EtatAutomatisation
+         * @description Ce qui tourne tout seul, et quand cela a tourné pour la dernière fois.
+         */
+        EtatAutomatisation: {
+            /**
+             * Tache Active
+             * @description La tâche du matin est inscrite dans le Planificateur de tâches Windows
+             */
+            tache_active: boolean;
+            /**
+             * Jours Notation
+             * @description Jours où la tâche fait noter les offres par Claude
+             */
+            jours_notation: string[];
+            /**
+             * Stock Cible
+             * @description Candidatures prêtes que Claude maintient d'avance
+             */
+            stock_cible: number;
+            /**
+             * Preparations Max Jour
+             * @description Plafond quotidien de préparations, pour ménager le quota Claude
+             */
+            preparations_max_jour: number;
+            /** Preparations Du Jour */
+            preparations_du_jour: number;
+            /**
+             * Derniere Collecte
+             * @description None : aucune collecte encore
+             */
+            derniere_collecte: string | null;
+            derniere_execution: components["schemas"]["Execution"] | null;
+        };
+        /**
          * EtatPreparation
          * @description Où en est la préparation des candidatures par Claude, en arrière-plan.
          */
@@ -1129,6 +1228,33 @@ export interface components {
              * @description Un modèle HTML est importé : le CV adapté est possible
              */
             modele_cv: boolean;
+        };
+        /**
+         * Execution
+         * @description Un passage de la tâche automatique (table executions).
+         */
+        Execution: {
+            /** Date */
+            date: string;
+            /**
+             * Origine
+             * @description planifiée (tâche du matin) ou application (rattrapage à l'ouverture)
+             */
+            origine: string;
+            /** Nouvelles Offres */
+            nouvelles_offres: number | null;
+            /**
+             * Offres Notees
+             * @description None : pas de notation prévue ce jour-là
+             */
+            offres_notees: number | null;
+            /**
+             * Entreprises Preparees
+             * @description None : pas de préparation lors de ce passage
+             */
+            entreprises_preparees: number | null;
+            /** Erreur */
+            erreur: string | null;
         };
         /** Experience */
         Experience: {
@@ -2450,6 +2576,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    etat_api_automatisation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EtatAutomatisation"];
+                };
+            };
+        };
+    };
+    collecter_api_collecte_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BilanCollecte"];
                 };
             };
         };
