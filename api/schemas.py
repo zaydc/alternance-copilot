@@ -48,3 +48,9 @@ class Offre(BaseModel):
     points_forts: list[str]
     points_vigilance: list[str]
     candidature: Candidature | None
+
+
+class Notation(BaseModel):
+    """Bilan du bouton « Noter » : combien d'offres Claude vient de noter."""
+
+    notees: int

@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src import bd
+from src.ia.llm_client import ErreurLLM
 
 
 def test_offres_sans_profil(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -63,3 +64,29 @@ def test_postuler_offre_inconnue(client: TestClient) -> None:
 
     assert reponse.status_code == 404
     assert reponse.json()["detail"] == "Offre inconnue."
+
+
+def test_noter(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("api.routes.offres.profil_en_cache", lambda: ({}, "empreinte"))
+    monkeypatch.setattr("api.routes.offres.notation.noter_offres", lambda: 2)
+
+    reponse = client.post("/api/offres/notation")
+
+    assert reponse.status_code == 200
+    assert reponse.json() == {"notees": 2}
+
+
+def test_noter_claude_en_echec(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    def echec() -> int:
+        raise ErreurLLM("Quota Claude dépassé.")
+
+    monkeypatch.setattr("api.routes.offres.profil_en_cache", lambda: ({}, "empreinte"))
+    monkeypatch.setattr("api.routes.offres.notation.noter_offres", echec)
+
+    reponse = client.post("/api/offres/notation")
+
+    assert reponse.status_code == 502
+    assert reponse.json()["detail"] == "Quota Claude dépassé."
+    # Le verrou est rendu même après une erreur : on peut relancer la notation
+    monkeypatch.setattr("api.routes.offres.notation.noter_offres", lambda: 0)
+    assert client.post("/api/offres/notation").status_code == 200
