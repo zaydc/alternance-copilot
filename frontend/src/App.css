@@ -677,3 +677,35 @@ select {
 .tableau .sans-retour {
   white-space: nowrap;
 }
+
+/* Fiche d'une entreprise */
+.retour {
+  display: inline-block;
+  margin-bottom: 16px;
+  color: var(--texte-secondaire);
+  font-size: 13px;
+}
+
+.tableau a {
+  color: inherit;
+  font-weight: 500;
+}
+
+.alerte-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* Sur la fiche, le dossier n'est pas une colonne collante : il suit la page */
+.fiche .detail {
+  position: static;
+  max-height: none;
+  overflow: visible;
+}
+
+.fiche .detail > :first-child {
+  margin-top: 0;
+}

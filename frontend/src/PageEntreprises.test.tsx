@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import PageEntreprises from './PageEntreprises'
 import { simulerApi } from './simulerApi'
@@ -45,7 +46,7 @@ afterEach(() => {
 test('filtre par effectif, ville, recherche et vue', async () => {
   simulerApi({ 'GET /api/entreprises': [{ corps: ENTREPRISES }] })
 
-  render(<PageEntreprises />)
+  render(<PageEntreprises />, { wrapper: MemoryRouter })
 
   // Par défaut : 50 salariés et plus, à contacter (ni envoyées ni écartées)
   expect(await screen.findByRole('button', { name: 'À contacter (2)' })).toHaveAttribute(
@@ -83,7 +84,7 @@ test('« Préparer avec Claude » n’envoie que les entreprises préparables', 
     ],
   })
 
-  render(<PageEntreprises />)
+  render(<PageEntreprises />, { wrapper: MemoryRouter })
   fireEvent.click(await screen.findByLabelText('Choisir QANTEV'))
   fireEvent.click(screen.getByLabelText('Choisir PRETE'))
 
@@ -107,7 +108,7 @@ test('« Tout cocher » puis « Pas pour moi » écarte les lignes visibles', as
     'POST /api/entreprises/ecartees': [{ status: 204 }],
   })
 
-  render(<PageEntreprises />)
+  render(<PageEntreprises />, { wrapper: MemoryRouter })
   fireEvent.click(await screen.findByLabelText('Tout cocher'))
   fireEvent.click(screen.getByRole('button', { name: 'Pas pour moi' }))
 
@@ -122,7 +123,7 @@ test('« Tout cocher » puis « Pas pour moi » écarte les lignes visibles', as
 test('une sélection sans entreprise préparable désactive « Préparer avec Claude »', async () => {
   simulerApi({ 'GET /api/entreprises': [{ corps: ENTREPRISES }] })
 
-  render(<PageEntreprises />)
+  render(<PageEntreprises />, { wrapper: MemoryRouter })
   fireEvent.click(await screen.findByLabelText('Choisir PRETE'))
 
   expect(screen.getByRole('button', { name: 'Préparer avec Claude (0)' })).toBeDisabled()
@@ -134,7 +135,7 @@ test('une ligne cochée puis cachée par un filtre n’est pas concernée', asyn
     'POST /api/entreprises/ecartees': [{ status: 204 }],
   })
 
-  render(<PageEntreprises />)
+  render(<PageEntreprises />, { wrapper: MemoryRouter })
   fireEvent.change(await screen.findByLabelText('Effectif'), { target: { value: '0' } })
   fireEvent.click(screen.getByLabelText('Choisir PETITE'))
   // Retour à 50 salariés et plus : PETITE, cochée, n'est plus affichée

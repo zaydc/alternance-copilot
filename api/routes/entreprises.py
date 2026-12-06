@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, status
 from fastapi.responses import FileResponse
 
 from api.base import ouvrir_base
-from api.schemas import Candidature, Dossier, Entreprise, NouvelleCandidature, Selection
+from api.schemas import Candidature, Dossier, Entreprise, Fiche, NouvelleCandidature, Selection
 from src import bd
 from src.candidat.profil import CHEMIN_CV
 from src.candidatures import preparation
@@ -143,27 +143,45 @@ def preparable(entreprise: sqlite3.Row) -> bool:
     )
 
 
+def ligne_entreprise(e: sqlite3.Row) -> dict:
+    """Une entreprise telle que la page l'affiche : une ligne du tableau, ou l'en-tête de sa fiche."""
+    return {
+        "id": e["id"],
+        "nom": e["nom"],
+        "ville": e["ville"].title() if e["ville"] else None,
+        "distance_km": e["distance_km"],
+        "taille": e["taille"],
+        "effectif_min": preparation.effectif_minimum(e["taille"]),
+        "categorie": e["categorie"],
+        "secteur": e["secteur"],
+        "etat": etat_entreprise(e),
+        "preparable": preparable(e),
+    }
+
+
 @router.get("/entreprises")
 def lister() -> list[Entreprise]:
     """Les entreprises de la dernière collecte, de la plus proche à la plus lointaine. Les filtres se font dans la
     page : environ 1 300 lignes, une seule requête."""
     with ouvrir_base() as c:
-        entreprises = bd.lister_entreprises(c)
-    return [
-        {
-            "id": e["id"],
-            "nom": e["nom"],
-            "ville": e["ville"].title() if e["ville"] else None,
-            "distance_km": e["distance_km"],
-            "taille": e["taille"],
-            "effectif_min": preparation.effectif_minimum(e["taille"]),
-            "categorie": e["categorie"],
-            "secteur": e["secteur"],
-            "etat": etat_entreprise(e),
-            "preparable": preparable(e),
+        return [ligne_entreprise(e) for e in bd.lister_entreprises(c)]
+
+
+@router.get("/entreprises/{entreprise_id}")
+def fiche(entreprise_id: str) -> Fiche:
+    """La fiche d'une entreprise : son état, les candidatures déjà envoyées et, si Claude a rédigé un email, tout
+    ce qu'il faut pour lui écrire (le même dossier que dans À envoyer)."""
+    with ouvrir_base() as c:
+        # lister_entreprises calcule l'avancement (emails, candidatures, préparation) : on y cherche l'entreprise
+        entreprise = next((e for e in bd.lister_entreprises(c) if e["id"] == entreprise_id), None)
+        if entreprise is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Entreprise inconnue.")
+        return {
+            "entreprise": ligne_entreprise(entreprise),
+            "erreur_preparation": entreprise["erreur_preparation"] if entreprise["preparation"] == "échec" else None,
+            "candidatures": [dict(x) for x in bd.candidatures(c, entreprise_id=entreprise_id)],
+            "dossier": dossier(c, entreprise) if entreprise["nb_emails"] else None,
         }
-        for e in entreprises
-    ]
 
 
 @router.get("/a-envoyer")
@@ -236,3 +254,13 @@ def telecharger_lettre(entreprise_id: str) -> FileResponse:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Aucune lettre rédigée pour cette entreprise.")
     nom = lettre.nom_fichier(PREFIXE_ENTREPRISE + entreprise_id, entreprise["nom"])
     return FileResponse(chemin, media_type="application/pdf", filename=nom)
+
+
+@router.delete("/entreprises/ecartees/{entreprise_id}", status_code=status.HTTP_204_NO_CONTENT)
+def retablir(entreprise_id: str) -> None:
+    """« La remettre dans la liste » : l'entreprise sort de l'ensemble des écartées. DELETE, parce qu'on retire un
+    élément de cet ensemble ; POST /entreprises/ecartees l'y avait ajouté."""
+    with ouvrir_base() as c:
+        if bd.statut_preparation(c, entreprise_id) != "écartée":
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Cette entreprise n'est pas écartée.")
+        bd.retablir_entreprise(c, entreprise_id)

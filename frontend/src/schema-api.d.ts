@@ -182,6 +182,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/entreprises/{entreprise_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fiche
+         * @description La fiche d'une entreprise : son état, les candidatures déjà envoyées et, si Claude a rédigé un email, tout
+         *     ce qu'il faut pour lui écrire (le même dossier que dans À envoyer).
+         */
+        get: operations["fiche_api_entreprises__entreprise_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/a-envoyer": {
         parameters: {
             query?: never;
@@ -279,6 +300,27 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entreprises/ecartees/{entreprise_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Retablir
+         * @description « La remettre dans la liste » : l'entreprise sort de l'ensemble des écartées. DELETE, parce qu'on retire un
+         *     élément de cet ensemble ; POST /entreprises/ecartees l'y avait ajouté.
+         */
+        delete: operations["retablir_api_entreprises_ecartees__entreprise_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -411,6 +453,22 @@ export interface components {
         Candidature: {
             /** Id */
             id: number;
+            /** Statut */
+            statut: string;
+            /** Date Envoi */
+            date_envoi: string;
+        };
+        /**
+         * CandidatureEnvoyee
+         * @description Une candidature déjà envoyée à l'entreprise, rappelée en haut de sa fiche.
+         */
+        CandidatureEnvoyee: {
+            /** Id */
+            id: number;
+            /** Canal */
+            canal: string;
+            /** Destinataire */
+            destinataire: string | null;
             /** Statut */
             statut: string;
             /** Date Envoi */
@@ -599,6 +657,22 @@ export interface components {
              * @description Préparations finies, prêtes ou en échec : quand ce nombre change, la file À envoyer a bougé
              */
             terminees: number;
+        };
+        /**
+         * Fiche
+         * @description La fiche d'une entreprise : où elle en est, et de quoi lui écrire.
+         */
+        Fiche: {
+            entreprise: components["schemas"]["Entreprise"];
+            /**
+             * Erreur Preparation
+             * @description Pourquoi la préparation par Claude a échoué
+             */
+            erreur_preparation: string | null;
+            /** Candidatures */
+            candidatures: components["schemas"]["CandidatureEnvoyee"][];
+            /** @description De quoi lui écrire, si Claude a rédigé un email */
+            dossier: components["schemas"]["Dossier"] | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -972,6 +1046,37 @@ export interface operations {
             };
         };
     };
+    fiche_api_entreprises__entreprise_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entreprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fiche"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     a_envoyer_api_a_envoyer_get: {
         parameters: {
             query?: never;
@@ -1100,6 +1205,35 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retablir_api_entreprises_ecartees__entreprise_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entreprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };

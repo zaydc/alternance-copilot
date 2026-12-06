@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { effectif } from './format'
 import type { components } from './schema-api'
 
@@ -234,7 +235,9 @@ export default function PageEntreprises() {
                     />
                   </td>
                   <td>{e.etat !== 'nouvelle' && <span className="tag">{e.etat}</span>}</td>
-                  <td>{e.nom}</td>
+                  <td>
+                    <Link to={`/entreprises/${e.id}`}>{e.nom}</Link>
+                  </td>
                   <td>{e.ville}</td>
                   <td className="mono sans-retour">{e.distance_km.toFixed(1)} km</td>
                   <td className="sans-retour">{effectif(e.taille)}</td>

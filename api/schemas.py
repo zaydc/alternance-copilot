@@ -151,6 +151,25 @@ class Entreprise(BaseModel):
     preparable: bool = Field(description="Claude peut la préparer : ni rédigée, ni contactée, ni déjà en file")
 
 
+class CandidatureEnvoyee(BaseModel):
+    """Une candidature déjà envoyée à l'entreprise, rappelée en haut de sa fiche."""
+
+    id: int
+    canal: str
+    destinataire: str | None
+    statut: str
+    date_envoi: str
+
+
+class Fiche(BaseModel):
+    """La fiche d'une entreprise : où elle en est, et de quoi lui écrire."""
+
+    entreprise: Entreprise
+    erreur_preparation: str | None = Field(description="Pourquoi la préparation par Claude a échoué")
+    candidatures: list[CandidatureEnvoyee]
+    dossier: Dossier | None = Field(description="De quoi lui écrire, si Claude a rédigé un email")
+
+
 class NouvelleCandidature(BaseModel):
     """Corps de POST /api/entreprises/{id}/candidature : par où la candidature est partie, et vers qui."""
 

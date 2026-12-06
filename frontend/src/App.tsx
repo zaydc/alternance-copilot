@@ -2,6 +2,7 @@ import { NavLink, Navigate, Route, Routes } from 'react-router'
 import './App.css'
 import PageAEnvoyer from './PageAEnvoyer'
 import PageEntreprises from './PageEntreprises'
+import PageFiche from './PageFiche'
 import PageOffres from './PageOffres'
 import PageSuivi from './PageSuivi'
 
@@ -18,6 +19,7 @@ export default function App() {
         <Route path="/" element={<Navigate to="/a-envoyer" replace />} />
         <Route path="/a-envoyer" element={<PageAEnvoyer />} />
         <Route path="/entreprises" element={<PageEntreprises />} />
+        <Route path="/entreprises/:entrepriseId" element={<PageFiche />} />
         <Route path="/offres" element={<PageOffres />} />
         <Route path="/suivi" element={<PageSuivi />} />
       </Routes>

@@ -216,3 +216,44 @@ def test_lister_entreprises(client: TestClient) -> None:
     }
     assert entreprises[nouvelle]["effectif_min"] == 50
     assert entreprises[nouvelle]["ville"] == "Saint-Mande"
+
+
+def test_fiche(client: TestClient) -> None:
+    nouvelle = ajouter_entreprise("Fiche nouvelle", 91.0)
+    envoyee = ajouter_entreprise("Fiche envoyee", 91.5, {"site_web": "https://envoyee.fr"})
+    client.post(f"/api/entreprises/{envoyee}/candidature", json={"canal": "formulaire", "destinataire": "site"})
+
+    sans_email = client.get(f"/api/entreprises/{nouvelle}").json()
+    complete = client.get(f"/api/entreprises/{envoyee}").json()
+
+    assert sans_email["entreprise"]["etat"] == "nouvelle"
+    assert sans_email["dossier"] is None
+    assert sans_email["candidatures"] == []
+    assert complete["entreprise"]["etat"] == "envoyée"
+    assert complete["dossier"]["site_web"] == "https://envoyee.fr"
+    assert [(x["canal"], x["destinataire"]) for x in complete["candidatures"]] == [("formulaire", "site")]
+    assert client.get("/api/entreprises/inconnue").status_code == 404
+
+
+def test_fiche_echec(client: TestClient) -> None:
+    entreprise_id = ajouter_entreprise("Fiche echec", 92.0)
+    with closing(bd.connecter()) as c:
+        bd.demander_preparations(c, [entreprise_id])
+        bd.changer_preparation(c, entreprise_id, "échec", "Claude : réponse invalide")
+
+    fiche = client.get(f"/api/entreprises/{entreprise_id}").json()
+
+    assert fiche["entreprise"]["etat"] == "échec"
+    assert fiche["erreur_preparation"] == "Claude : réponse invalide"
+
+
+def test_retablir(client: TestClient) -> None:
+    entreprise_id = ajouter_entreprise("Retablie", 93.0)
+    client.post("/api/entreprises/ecartees", json={"entreprise_ids": [entreprise_id]})
+
+    reponse = client.delete(f"/api/entreprises/ecartees/{entreprise_id}")
+
+    assert reponse.status_code == 204
+    assert client.get(f"/api/entreprises/{entreprise_id}").json()["entreprise"]["etat"] == "nouvelle"
+    # Plus écartée : la remettre une seconde fois n'a pas de sens
+    assert client.delete(f"/api/entreprises/ecartees/{entreprise_id}").status_code == 404
