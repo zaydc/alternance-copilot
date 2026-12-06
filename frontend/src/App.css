@@ -172,8 +172,8 @@ select {
   border-radius: 8px;
 }
 
-/* Liste à gauche, détail de l'offre choisie à droite */
-.offres {
+/* Liste à gauche, détail de l'élément choisi à droite (offres, candidatures à envoyer) */
+.liste-detail {
   display: grid;
   grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
   gap: 24px;
@@ -267,6 +267,10 @@ select {
   margin-top: 6px;
   color: var(--texte-secondaire);
   font-size: 13px;
+}
+
+.meta a {
+  color: inherit;
 }
 
 .meta > span + span::before {
@@ -547,7 +551,7 @@ select {
 
 /* Écran étroit : une colonne, le détail sous la liste */
 @media (max-width: 860px) {
-  .offres {
+  .liste-detail {
     grid-template-columns: minmax(0, 1fr);
   }
 

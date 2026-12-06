@@ -1,0 +1,160 @@
+import { useEffect, useState } from 'react'
+import type { components } from './schema-api'
+
+type Dossier = components['schemas']['Dossier']
+
+// Le canal conseillé par l'API, tel qu'il s'affiche
+const CANAUX: Record<Dossier['canal'], string> = {
+  email: 'Par email',
+  site: 'Sur leur site',
+  contact: 'Contact à trouver',
+}
+
+export default function PageAEnvoyer() {
+  const [dossiers, setDossiers] = useState<Dossier[]>([])
+  const [erreur, setErreur] = useState<string | null>(null)
+  const [charge, setCharge] = useState(false)
+  const [choisi, setChoisi] = useState<string | null>(null)
+
+  useEffect(() => {
+    async function charger() {
+      const reponse = await fetch('/api/a-envoyer')
+      const donnees = await reponse.json()
+      if (reponse.ok) {
+        setDossiers(donnees)
+      } else {
+        setErreur(donnees.detail)
+      }
+      setCharge(true)
+    }
+    charger().catch(() => setErreur("L'API ne répond pas."))
+  }, [])
+
+  // La candidature affichée à droite : celle choisie, ou la première de la file
+  const dossierChoisi = dossiers.find((dossier) => dossier.entreprise_id === choisi) ?? dossiers[0]
+
+  return (
+    <main className="page">
+      <header className="entete">
+        <h1>À envoyer</h1>
+      </header>
+      {erreur && (
+        <p role="alert" className="alerte">
+          {erreur}
+        </p>
+      )}
+      {charge && dossiers.length === 0 && (
+        <p className="alerte">
+          Rien à envoyer pour l'instant : aucune candidature préparée par Claude.
+        </p>
+      )}
+      <div className="liste-detail">
+        <div className="liste">
+          {dossiers.map((dossier) => (
+            <CarteDossier
+              key={dossier.entreprise_id}
+              dossier={dossier}
+              choisi={dossier === dossierChoisi}
+              onChoisir={() => setChoisi(dossier.entreprise_id)}
+            />
+          ))}
+        </div>
+        {dossierChoisi && <DetailDossier dossier={dossierChoisi} />}
+      </div>
+    </main>
+  )
+}
+
+function CarteDossier({
+  dossier,
+  choisi,
+  onChoisir,
+}: {
+  dossier: Dossier
+  choisi: boolean
+  onChoisir: () => void
+}) {
+  return (
+    <article className={choisi ? 'carte carte-choisie' : 'carte'}>
+      <div className="carte-haut">
+        <p className="entreprise">{dossier.ville ?? 'Ville inconnue'}</p>
+        <span className="tag">{CANAUX[dossier.canal]}</span>
+      </div>
+      <h2 className="carte-titre">
+        <button type="button" aria-current={choisi} onClick={onChoisir}>
+          {dossier.nom}
+        </button>
+      </h2>
+      <Metadonnees dossier={dossier} />
+    </article>
+  )
+}
+
+function DetailDossier({ dossier }: { dossier: Dossier }) {
+  return (
+    <section className="detail" aria-label="Candidature choisie">
+      <p className="entreprise">{dossier.secteur ?? 'Secteur inconnu'}</p>
+      <h2 className="detail-titre">{dossier.nom}</h2>
+      <Metadonnees dossier={dossier} />
+      {!dossier.personnalise && (
+        <p className="alerte">
+          Claude n'a rien trouvé de fiable sur cette entreprise : message générique, à
+          personnaliser.
+        </p>
+      )}
+      {dossier.ce_que_fait && (
+        <>
+          <h3>Ce qu'ils font</h3>
+          <p className="justification">{dossier.ce_que_fait}</p>
+        </>
+      )}
+      {dossier.offres_alternance.length > 0 && (
+        <>
+          <h3>Offres d'alternance sur leur site</h3>
+          <ul>
+            {dossier.offres_alternance.map((offre) => (
+              <li key={offre.url}>
+                <a href={offre.url} target="_blank" rel="noreferrer">
+                  {offre.titre}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <h3>Message préparé</h3>
+      <div className="brouillon">
+        <p className="brouillon-objet">Objet : {dossier.objet}</p>
+        <p className="brouillon-corps">{dossier.corps}</p>
+      </div>
+      {dossier.sources.length > 0 && (
+        <p className="meta">
+          <span>Sources</span>
+          {dossier.sources.map((source, rang) => (
+            <span key={source}>
+              <a href={source} target="_blank" rel="noreferrer">
+                {rang + 1}
+              </a>
+            </span>
+          ))}
+        </p>
+      )}
+    </section>
+  )
+}
+
+// Ville, distance, effectif et catégorie, sur une ligne (les points sont ajoutés en CSS)
+function Metadonnees({ dossier }: { dossier: Dossier }) {
+  return (
+    <p className="meta">
+      <span className="mono">{Math.round(dossier.distance_km)} km</span>
+      <span>{effectif(dossier.taille)}</span>
+      {dossier.categorie && <span>{dossier.categorie}</span>}
+    </p>
+  )
+}
+
+// « 50-99 » → « 50 à 99 salariés »
+function effectif(taille: string | null) {
+  return taille ? `${taille.replace('-', ' à ')} salariés` : 'effectif inconnu'
+}

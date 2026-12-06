@@ -82,3 +82,43 @@ class ChangementStatut(BaseModel):
     """Corps de PATCH /api/candidatures/{id} : le nouveau statut choisi dans le tableau."""
 
     statut: Literal["envoyée", "relancée", "entretien", "refus", "sans suite"]
+
+
+class Adresse(BaseModel):
+    """Une adresse où écrire, la meilleure d'abord (classement de contacts.adresses_classees)."""
+
+    adresse: str
+    sure: bool = Field(description="Assez fiable pour être choisie d'office")
+    annuaire: bool = Field(description="Trouvée par un annuaire, pas publiée par l'entreprise : mention RGPD")
+    detail: str
+    source: str | None
+
+
+class OffreSite(BaseModel):
+    """Offre d'alternance publiée sur le site de l'entreprise."""
+
+    titre: str
+    url: str
+
+
+class Dossier(BaseModel):
+    """Une candidature spontanée préparée par Claude : une carte de la page À envoyer."""
+
+    entreprise_id: str
+    nom: str
+    ville: str | None
+    distance_km: float
+    taille: str | None
+    secteur: str | None
+    categorie: str | None
+    canal: Literal["email", "site", "contact"]
+    objet: str
+    corps: str
+    ce_que_fait: str | None
+    personnalise: bool
+    note_linkedin: str | None
+    site_web: str | None
+    page_carrieres: str | None
+    offres_alternance: list[OffreSite]
+    sources: list[str]
+    adresses: list[Adresse]

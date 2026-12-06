@@ -125,7 +125,7 @@ export default function PageOffres() {
       {offres.length > 0 && visibles.length === 0 && (
         <p className="alerte">Aucune offre ne correspond à ces filtres.</p>
       )}
-      <div className="offres">
+      <div className="liste-detail">
         <div className="liste">
           {visibles.map((offre) => (
             <CarteOffre

@@ -1,0 +1,51 @@
+"""Tests des routes des candidatures spontanées."""
+
+from contextlib import closing
+
+from fastapi.testclient import TestClient
+
+from src import bd
+
+# Même date de collecte pour toutes : lister_entreprises ne garde que les entreprises de la dernière collecte
+COLLECTE = "2030-01-01T00:00:00+00:00"
+
+
+def ajouter_entreprise(nom: str, distance_km: float, email: dict | None = None) -> str:
+    """Une entreprise collectée et, si `email` est donné, la candidature que Claude a préparée pour elle."""
+    entreprise_id = f"test-{nom.lower().replace(' ', '-')}"
+    with closing(bd.connecter()) as c:
+        bd.enregistrer(c, "entreprises", [{"id": entreprise_id, "nom": nom, "distance_km": distance_km}], COLLECTE)
+        if email is not None:
+            preparee = {"objet": "Candidature spontanée", "corps": "Madame, Monsieur,", "personnalise": 1}
+            bd.enregistrer_email(c, {"entreprise_id": entreprise_id, "date": bd.maintenant(), **preparee, **email})
+    return entreprise_id
+
+
+def test_a_envoyer(client: TestClient) -> None:
+    ajouter_entreprise("Sans site", 2.0, {})
+    ajouter_entreprise("Carrieres", 5.0, {"page_carrieres": "https://carrieres.fr/emplois"})
+    publiee = {
+        "adresse": "recrutement@publiee.fr",
+        "usage": "recrutement",
+        "verifiee": True,
+        "source": "https://publiee.fr",
+    }
+    # Adresse sûre et site : l'email passe avant
+    ajouter_entreprise("Publiee", 9.0, {"emails_publics": [publiee], "site_web": "https://publiee.fr"})
+    ajouter_entreprise("Pas preparee", 1.0)
+    ecartee = ajouter_entreprise("Ecartee", 1.5, {})
+    with closing(bd.connecter()) as c:
+        bd.ecarter_entreprises(c, [ecartee])
+
+    reponse = client.get("/api/a-envoyer")
+
+    assert reponse.status_code == 200
+    dossiers = reponse.json()
+    # Le canal le plus rapide d'abord, même pour une entreprise plus lointaine ; ni l'écartée ni la non préparée
+    assert [(d["nom"], d["canal"]) for d in dossiers] == [
+        ("Publiee", "email"),
+        ("Carrieres", "site"),
+        ("Sans site", "contact"),
+    ]
+    assert dossiers[0]["adresses"][0]["adresse"] == "recrutement@publiee.fr"
+    assert dossiers[0]["adresses"][0]["sure"] is True
