@@ -121,6 +121,46 @@ export interface paths {
         patch: operations["changer_statut_api_candidatures__candidature_id__patch"];
         trace?: never;
     };
+    "/api/candidatures/{candidature_id}/relance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rediger Relance
+         * @description « Rédiger la relance » (ou « Réécrire ») : Claude écrit la relance de cette candidature, en quelques secondes.
+         */
+        post: operations["rediger_relance_api_candidatures__candidature_id__relance_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/candidatures/{candidature_id}/relance/envoi": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Marquer Relance Envoyee
+         * @description « Relance envoyée » : tu l'as envoyée depuis ta messagerie ; la suivante sera proposée 7 jours après.
+         */
+        post: operations["marquer_relance_envoyee_api_candidatures__candidature_id__relance_envoi_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sante": {
         parameters: {
             query?: never;
@@ -178,6 +218,7 @@ export interface components {
             date_envoi: string;
             /** A Relancer */
             a_relancer: boolean;
+            relance: components["schemas"]["RelanceEnAttente"] | null;
         };
         /**
          * ChangementStatut
@@ -257,6 +298,18 @@ export interface components {
             /** Points Vigilance */
             points_vigilance: string[];
             candidature: components["schemas"]["Candidature"] | null;
+        };
+        /**
+         * RelanceEnAttente
+         * @description Relance rédigée par Claude, à relire puis envoyer.
+         */
+        RelanceEnAttente: {
+            /** Id */
+            id: number;
+            /** Objet */
+            objet: string;
+            /** Corps */
+            corps: string;
         };
         /** Sante */
         Sante: {
@@ -425,6 +478,68 @@ export interface operations {
                 "application/json": components["schemas"]["ChangementStatut"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidatureSuivie"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rediger_relance_api_candidatures__candidature_id__relance_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidatureSuivie"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    marquer_relance_envoyee_api_candidatures__candidature_id__relance_envoi_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

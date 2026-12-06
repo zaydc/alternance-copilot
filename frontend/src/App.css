@@ -478,6 +478,73 @@ select {
   font-weight: 400;
 }
 
+/* Page Suivi : relances à faire, chacune dans une carte */
+.titre-section {
+  margin: 32px 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.compteurs + .titre-section {
+  margin-top: 0;
+}
+
+.relances {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.relance {
+  padding: 14px 16px;
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: 8px;
+}
+
+.relance-haut {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.relance h3 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.relance .meta {
+  margin-top: 2px;
+}
+
+.relance-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Le texte de la relance, tel qu'il sera copié */
+.brouillon {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--fond);
+  border: 1px solid var(--bordure);
+  border-radius: 6px;
+}
+
+.brouillon-objet {
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+
+.brouillon-corps {
+  max-width: 72ch;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
 /* Écran étroit : une colonne, le détail sous la liste */
 @media (max-width: 860px) {
   .offres {

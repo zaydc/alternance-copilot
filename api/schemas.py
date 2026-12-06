@@ -56,6 +56,14 @@ class Notation(BaseModel):
     notees: int
 
 
+class RelanceEnAttente(BaseModel):
+    """Relance rédigée par Claude, à relire puis envoyer."""
+
+    id: int
+    objet: str
+    corps: str
+
+
 class CandidatureSuivie(BaseModel):
     """Une ligne de la page Suivi : une candidature envoyée et où elle en est."""
 
@@ -67,6 +75,7 @@ class CandidatureSuivie(BaseModel):
     nb_relances: int
     date_envoi: str
     a_relancer: bool
+    relance: RelanceEnAttente | None
 
 
 class ChangementStatut(BaseModel):

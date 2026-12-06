@@ -16,6 +16,7 @@ function candidature(champs: Partial<CandidatureSuivie>): CandidatureSuivie {
     nb_relances: 0,
     date_envoi: '2026-12-01T10:00:00+00:00',
     a_relancer: false,
+    relance: null,
     ...champs,
   }
 }
@@ -75,4 +76,57 @@ test('changer le statut met à jour la ligne et les compteurs', async () => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ statut: 'entretien' }),
   })
+})
+
+test('rédiger une relance affiche le brouillon', async () => {
+  const relance = {
+    id: 3,
+    objet: 'Re : candidature',
+    corps: 'Bonjour, je me permets de vous relancer.',
+  }
+  const faux = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify([candidature({ id: 7, nom: 'ika', a_relancer: true })])),
+    )
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify(candidature({ id: 7, nom: 'ika', a_relancer: true, relance }))),
+    )
+  vi.stubGlobal('fetch', faux)
+
+  render(<PageSuivi />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Rédiger la relance' }))
+
+  expect(await screen.findByText('Objet : Re : candidature')).toBeInTheDocument()
+  expect(screen.getByText('Bonjour, je me permets de vous relancer.')).toBeInTheDocument()
+  expect(faux).toHaveBeenLastCalledWith('/api/candidatures/7/relance', { method: 'POST' })
+})
+
+test('« Relance envoyée » retire la carte et met à jour les compteurs', async () => {
+  const relance = {
+    id: 3,
+    objet: 'Re : candidature',
+    corps: 'Bonjour, je me permets de vous relancer.',
+  }
+  const faux = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify([candidature({ id: 7, nom: 'ika', a_relancer: true, relance })])),
+    )
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify(candidature({ id: 7, nom: 'ika', statut: 'relancée', nb_relances: 1 })),
+      ),
+    )
+  vi.stubGlobal('fetch', faux)
+
+  render(<PageSuivi />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Relance envoyée' }))
+
+  expect(await screen.findByText("Rien à relancer aujourd'hui.")).toBeInTheDocument()
+  expect(screen.queryByText('Objet : Re : candidature')).not.toBeInTheDocument()
+  // Candidatures, en attente de réponse, entretiens, refus, à relancer
+  const valeurs = screen.getAllByRole('definition').map((valeur) => valeur.textContent)
+  expect(valeurs).toEqual(['1', '1', '0', '0', '0'])
+  expect(faux).toHaveBeenLastCalledWith('/api/candidatures/7/relance/envoi', { method: 'POST' })
 })
