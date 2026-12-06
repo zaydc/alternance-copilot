@@ -2,6 +2,7 @@
 
 from contextlib import closing
 
+import pytest
 from fastapi.testclient import TestClient
 
 from src import bd
@@ -85,3 +86,33 @@ def test_ecarter(client: TestClient) -> None:
 
     assert reponse.status_code == 204
     assert "A ecarter" not in noms_a_envoyer(client)
+
+
+def test_message_pret_a_partir(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("api.routes.entreprises.lire_signature", lambda: "Signature")
+    entreprise_id = ajouter_entreprise("Trouvee", 6.0, {"corps": "Madame, Monsieur,\n\nJe candidate."})
+    # Une adresse trouvée par un annuaire (Hunter), avec le nom de la personne
+    trouvee = {"email": "jeanne.martin@trouvee.fr", "first_name": "Jeanne", "last_name": "Martin", "position": "CTO"}
+    with closing(bd.connecter()) as c:
+        bd.enregistrer_hunter(c, f"{entreprise_id}|personne|jeanne", {**trouvee, "verification": {"status": "valid"}})
+
+    dossier = next(d for d in client.get("/api/a-envoyer").json() if d["nom"] == "Trouvee")
+
+    assert dossier["canal"] == "email"
+    assert dossier["adresses"][0]["texte"].startswith("Bonjour Jeanne Martin,\n\nJe candidate.")
+    assert "annuaire en ligne" in dossier["adresses"][0]["texte"]
+    assert dossier["adresses"][0]["texte"].endswith("Signature")
+    # Adresse saisie à la main : le message de Claude, signé, sans salutation nominative ni mention RGPD
+    assert dossier["texte"] == "Madame, Monsieur,\n\nJe candidate.\n\nSignature"
+    assert dossier["liens_linkedin"][0]["url"].startswith("https://www.linkedin.com/search/")
+
+
+def test_candidature_email_invalide(client: TestClient) -> None:
+    entreprise_id = ajouter_entreprise("Adresse invalide", 7.0)
+
+    reponse = client.post(
+        f"/api/entreprises/{entreprise_id}/candidature", json={"canal": "email", "destinataire": "pas-une-adresse"}
+    )
+
+    assert reponse.status_code == 422
+    assert reponse.json()["detail"] == "Indique une adresse email valide."

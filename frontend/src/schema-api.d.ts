@@ -193,7 +193,8 @@ export interface paths {
         put?: never;
         /**
          * Enregistrer Candidature
-         * @description « J'ai postulé sur leur site » : la candidature entre dans le suivi, sa relance sera proposée à J+7.
+         * @description « J'ai postulé sur leur site », « Je l'ai envoyée », « Invitation envoyée » : la candidature entre dans le
+         *     suivi, sa relance sera proposée à J+7.
          */
         post: operations["enregistrer_candidature_api_entreprises__entreprise_id__candidature_post"];
         delete?: never;
@@ -267,6 +268,11 @@ export interface components {
             detail: string;
             /** Source */
             source: string | null;
+            /**
+             * Texte
+             * @description Le message prêt à partir vers cette adresse : salutation, mention RGPD, signature
+             */
+            texte: string;
         };
         /**
          * Candidature
@@ -374,11 +380,28 @@ export interface components {
             sources: string[];
             /** Adresses */
             adresses: components["schemas"]["Adresse"][];
+            /**
+             * Texte
+             * @description Le message signé, pour une adresse saisie à la main
+             */
+            texte: string;
+            /**
+             * Liens Linkedin
+             * @description Recherches LinkedIn à ouvrir soi-même (pas de scraping)
+             */
+            liens_linkedin: components["schemas"]["Lien"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** Lien */
+        Lien: {
+            /** Libelle */
+            libelle: string;
+            /** Url */
+            url: string;
         };
         /**
          * Notation

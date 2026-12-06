@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { components } from './schema-api'
 
 type Dossier = components['schemas']['Dossier']
+type Canal = components['schemas']['NouvelleCandidature']['canal']
 
 // Le canal conseillé par l'API, tel qu'il s'affiche
 const CANAUX: Record<Dossier['canal'], string> = {
@@ -38,13 +39,14 @@ export default function PageAEnvoyer() {
     setBilan(`${dossier.nom} : ${message}`)
   }
 
-  async function postulerSurLeSite(dossier: Dossier) {
+  // « J'ai postulé sur leur site », « Je l'ai envoyée », « Invitation envoyée »
+  async function enregistrer(dossier: Dossier, canal: Canal, destinataire: string) {
     setErreur(null)
     try {
       const reponse = await fetch(`/api/entreprises/${dossier.entreprise_id}/candidature`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ canal: 'formulaire', destinataire: 'formulaire du site' }),
+        body: JSON.stringify({ canal, destinataire }),
       })
       if (reponse.ok) {
         retirer(dossier, 'candidature enregistrée, relance proposée dans 7 jours.')
@@ -124,7 +126,7 @@ export default function PageAEnvoyer() {
           <DetailDossier
             key={dossierChoisi.entreprise_id}
             dossier={dossierChoisi}
-            onPostule={() => postulerSurLeSite(dossierChoisi)}
+            onEnregistrer={(canal, destinataire) => enregistrer(dossierChoisi, canal, destinataire)}
             onPasser={() => passer(dossierChoisi)}
             onEcarter={() => ecarter(dossierChoisi)}
           />
@@ -161,20 +163,28 @@ function CarteDossier({
 
 function DetailDossier({
   dossier,
-  onPostule,
+  onEnregistrer,
   onPasser,
   onEcarter,
 }: {
   dossier: Dossier
-  onPostule: () => void
+  onEnregistrer: (canal: Canal, destinataire: string) => void
   onPasser: () => void
   onEcarter: () => void
 }) {
   const [copie, setCopie] = useState(false)
+  // Une adresse sûre est choisie d'office ; sinon c'est à moi de choisir ou de saisir
+  const [destinataire, setDestinataire] = useState(
+    dossier.adresses[0]?.sure ? dossier.adresses[0].adresse : '',
+  )
+  const [personne, setPersonne] = useState('')
   const site = dossier.page_carrieres ?? dossier.site_web
+  // Le message dépend du destinataire : salutation nominative, mention RGPD (préparés par l'API)
+  const adresse = dossier.adresses.find((x) => x.adresse === destinataire)
+  const texteEmail = adresse?.texte ?? dossier.texte
 
-  async function copier() {
-    await navigator.clipboard.writeText(dossier.corps)
+  async function copier(contenu: string) {
+    await navigator.clipboard.writeText(contenu)
     setCopie(true)
   }
 
@@ -209,11 +219,54 @@ function DetailDossier({
           </ul>
         </>
       )}
+      {dossier.canal === 'email' && (
+        <>
+          <h3>Destinataire</h3>
+          <input
+            className="champ"
+            type="email"
+            aria-label="Destinataire"
+            list="adresses-proposees"
+            placeholder="Choisis ou saisis une adresse"
+            value={destinataire}
+            onChange={(evenement) => setDestinataire(evenement.target.value)}
+          />
+          <datalist id="adresses-proposees">
+            {dossier.adresses.map((x) => (
+              <option key={x.adresse} value={x.adresse}>
+                {x.detail}
+              </option>
+            ))}
+          </datalist>
+          <p className="meta">
+            {adresse
+              ? adresse.detail
+              : destinataire
+                ? 'Adresse saisie à la main'
+                : 'Aucune adresse sûre : choisis-en une dans la liste ou saisis-la.'}
+          </p>
+        </>
+      )}
       <h3>Message préparé</h3>
       <div className="brouillon">
         <p className="brouillon-objet">Objet : {dossier.objet}</p>
-        <p className="brouillon-corps">{dossier.corps}</p>
+        <p className="brouillon-corps">{dossier.canal === 'email' ? texteEmail : dossier.corps}</p>
       </div>
+      {dossier.canal === 'contact' && dossier.note_linkedin && (
+        <>
+          <h3>Note d'invitation LinkedIn</h3>
+          <div className="brouillon">
+            <p className="brouillon-corps">{dossier.note_linkedin}</p>
+          </div>
+          <button
+            type="button"
+            className="bouton bouton-copie"
+            onClick={() => copier(dossier.note_linkedin ?? '')}
+          >
+            {copie ? 'Note copiée' : 'Copier la note'}
+          </button>
+        </>
+      )}
       {dossier.sources.length > 0 && (
         <p className="meta">
           <span>Sources</span>
@@ -234,11 +287,58 @@ function DetailDossier({
                 {dossier.page_carrieres ? 'Page carrières' : "Site de l'entreprise"}
               </a>
             )}
-            <button type="button" className="bouton" onClick={copier}>
+            <button type="button" className="bouton" onClick={() => copier(dossier.corps)}>
               {copie ? 'Message copié' : 'Copier le message'}
             </button>
-            <button type="button" className="bouton bouton-principal" onClick={onPostule}>
+            <button
+              type="button"
+              className="bouton bouton-principal"
+              onClick={() => onEnregistrer('formulaire', 'formulaire du site')}
+            >
               J'ai postulé sur leur site
+            </button>
+          </>
+        )}
+        {dossier.canal === 'email' && (
+          <>
+            <button
+              type="button"
+              className="bouton"
+              onClick={() => copier(`Objet : ${dossier.objet}\n\n${texteEmail}`)}
+            >
+              {copie ? 'Email copié' : "Copier l'email"}
+            </button>
+            <button
+              type="button"
+              className="bouton bouton-principal"
+              onClick={() => onEnregistrer('email', destinataire.trim())}
+              disabled={!destinataire.trim()}
+            >
+              Je l'ai envoyée
+            </button>
+          </>
+        )}
+        {dossier.canal === 'contact' && (
+          <>
+            {dossier.liens_linkedin.map((lien) => (
+              <a key={lien.url} className="bouton" href={lien.url} target="_blank" rel="noreferrer">
+                {lien.libelle}
+              </a>
+            ))}
+            <input
+              className="champ"
+              aria-label="Personne contactée sur LinkedIn"
+              placeholder="Personne contactée"
+              value={personne}
+              onChange={(evenement) => setPersonne(evenement.target.value)}
+            />
+            <button
+              type="button"
+              className="bouton bouton-principal"
+              onClick={() => onEnregistrer('linkedin', personne.trim())}
+              disabled={!personne.trim()}
+            >
+              Invitation envoyée
             </button>
           </>
         )}

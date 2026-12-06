@@ -26,6 +26,8 @@ function dossier(champs: Partial<Dossier>): Dossier {
     offres_alternance: [],
     sources: [],
     adresses: [],
+    texte: 'Madame, Monsieur,',
+    liens_linkedin: [],
     ...champs,
   }
 }
@@ -139,5 +141,91 @@ test('« Pas pour moi » écarte l’entreprise', async () => {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ entreprise_ids: ['a'] }),
+  })
+})
+
+test("par email : le message suit le destinataire, « Je l'ai envoyée » l'enregistre", async () => {
+  const jeanne = {
+    adresse: 'jeanne.martin@qantev.fr',
+    sure: true,
+    annuaire: true,
+    detail: 'CTO, trouvée par annuaire',
+    source: null,
+    texte: 'Bonjour Jeanne Martin,',
+  }
+  const faux = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify([
+          dossier({ canal: 'email', adresses: [jeanne], texte: 'Madame, Monsieur,' }),
+        ]),
+      ),
+    )
+    .mockResolvedValueOnce(new Response('{}', { status: 201 }))
+  vi.stubGlobal('fetch', faux)
+
+  render(<PageAEnvoyer />)
+
+  // L'adresse sûre est choisie d'office, avec le message qui lui est adressé
+  const champ = await screen.findByLabelText('Destinataire')
+  expect(champ).toHaveValue('jeanne.martin@qantev.fr')
+  const detail = screen.getByRole('region', { name: 'Candidature choisie' })
+  expect(detail).toHaveTextContent('Bonjour Jeanne Martin,')
+
+  // Une autre adresse, saisie à la main : le message générique
+  fireEvent.change(champ, { target: { value: 'rh@qantev.fr' } })
+  expect(detail).toHaveTextContent('Adresse saisie à la main')
+  expect(detail).toHaveTextContent('Madame, Monsieur,')
+
+  fireEvent.click(screen.getByRole('button', { name: "Je l'ai envoyée" }))
+
+  expect(await screen.findByText(/QANTEV : candidature enregistrée/)).toBeInTheDocument()
+  expect(faux).toHaveBeenLastCalledWith('/api/entreprises/a/candidature', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ canal: 'email', destinataire: 'rh@qantev.fr' }),
+  })
+})
+
+test('par LinkedIn : « Invitation envoyée » demande la personne contactée', async () => {
+  const faux = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify([
+          dossier({
+            canal: 'contact',
+            note_linkedin: 'Bonjour, votre produit m’intéresse.',
+            liens_linkedin: [
+              {
+                libelle: 'Recrutement / RH',
+                url: 'https://www.linkedin.com/search/results/people/',
+              },
+            ],
+          }),
+        ]),
+      ),
+    )
+    .mockResolvedValueOnce(new Response('{}', { status: 201 }))
+  vi.stubGlobal('fetch', faux)
+
+  render(<PageAEnvoyer />)
+
+  expect(await screen.findByRole('link', { name: 'Recrutement / RH' })).toBeInTheDocument()
+  expect(screen.getByText('Bonjour, votre produit m’intéresse.')).toBeInTheDocument()
+  const bouton = screen.getByRole('button', { name: 'Invitation envoyée' })
+  expect(bouton).toBeDisabled()
+
+  fireEvent.change(screen.getByLabelText('Personne contactée sur LinkedIn'), {
+    target: { value: 'Jeanne Martin' },
+  })
+  fireEvent.click(bouton)
+
+  expect(await screen.findByText(/QANTEV : candidature enregistrée/)).toBeInTheDocument()
+  expect(faux).toHaveBeenLastCalledWith('/api/entreprises/a/candidature', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ canal: 'linkedin', destinataire: 'Jeanne Martin' }),
   })
 })

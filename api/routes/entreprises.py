@@ -1,6 +1,7 @@
 """Candidatures spontanées : les entreprises et les candidatures que Claude a préparées pour elles."""
 
 import json
+import re
 import sqlite3
 
 from fastapi import APIRouter, HTTPException, status
@@ -9,6 +10,7 @@ from api.base import ouvrir_base
 from api.schemas import Candidature, Dossier, NouvelleCandidature, Selection
 from src import bd
 from src.candidatures import preparation
+from src.candidatures.candidature import lire_signature
 from src.destinataires import contacts, hunter
 
 router = APIRouter(tags=["entreprises"])
@@ -16,14 +18,34 @@ router = APIRouter(tags=["entreprises"])
 # Canal conseillé, dans l'ordre de la file : les candidatures les plus rapides à envoyer d'abord
 CANAUX = ["email", "site", "contact"]
 
+ADRESSE_EMAIL = re.compile(r"[^@\s]+@[^@\s]+\.[a-z]{2,}", re.IGNORECASE)
+SALUTATION_GENERIQUE = re.compile(r"^\s*Madame\s*,\s*Monsieur\s*,?", re.IGNORECASE)
+
+
+def nom_contact(trouvees: list[dict], adresse: str) -> str | None:
+    """« Prénom Nom » du contact trouvé par annuaire à cette adresse, si son nom est connu (pas un contact@)."""
+    contact = next((t for t in trouvees if t["email"].lower() == adresse.lower()), None)
+    return contact["poste"].split(" · ")[0] if contact and " · " in contact["poste"] else None
+
+
+def texte_final(corps: str, nom: str | None, annuaire: bool, signature: str) -> str:
+    """Le message tel qu'il partira : « Bonjour Prénom Nom » quand on connaît la personne, la mention RGPD quand
+    l'adresse vient d'un annuaire (article 14), puis la signature."""
+    if nom:
+        corps = SALUTATION_GENERIQUE.sub(f"Bonjour {nom},", corps, count=1)
+    if annuaire:
+        corps = f"{corps}\n\n{hunter.MENTION_RGPD}"
+    return f"{corps}\n\n{signature}"
+
 
 def dossier(c: sqlite3.Connection, entreprise: sqlite3.Row) -> dict:
     """Tout ce qu'il faut pour candidater : le dernier email rédigé, les adresses classées, le canal conseillé."""
     email = bd.emails_entreprise(c, entreprise["id"])[0]
     recommandation = bd.recommandation_contact(c, entreprise["id"])
+    trouvees = hunter.resultats_connus(entreprise["id"], c)
     adresses = contacts.adresses_classees(
         json.loads(email["emails_publics"] or "[]"),
-        hunter.resultats_connus(entreprise["id"], c),
+        trouvees,
         recommandation["email"] if recommandation else None,
     )
     offres = json.loads(email["offres_alternance"] or "[]")
@@ -34,6 +56,7 @@ def dossier(c: sqlite3.Connection, entreprise: sqlite3.Row) -> dict:
         canal = "site"
     else:
         canal = "email" if adresses else "contact"
+    signature = lire_signature()
     return {
         "entreprise_id": entreprise["id"],
         "nom": entreprise["nom"],
@@ -52,7 +75,12 @@ def dossier(c: sqlite3.Connection, entreprise: sqlite3.Row) -> dict:
         "page_carrieres": email["page_carrieres"],
         "offres_alternance": offres,
         "sources": json.loads(email["sources"] or "[]"),
-        "adresses": adresses,
+        "adresses": [
+            {**a, "texte": texte_final(email["corps"], nom_contact(trouvees, a["adresse"]), a["annuaire"], signature)}
+            for a in adresses
+        ],
+        "texte": texte_final(email["corps"], None, False, signature),
+        "liens_linkedin": [{"libelle": x, "url": url} for x, url in contacts.liens_linkedin(entreprise["nom"], [])],
     }
 
 
@@ -67,7 +95,10 @@ def a_envoyer() -> list[Dossier]:
 
 @router.post("/entreprises/{entreprise_id}/candidature", status_code=status.HTTP_201_CREATED)
 def enregistrer_candidature(entreprise_id: str, nouvelle: NouvelleCandidature) -> Candidature:
-    """« J'ai postulé sur leur site » : la candidature entre dans le suivi, sa relance sera proposée à J+7."""
+    """« J'ai postulé sur leur site », « Je l'ai envoyée », « Invitation envoyée » : la candidature entre dans le
+    suivi, sa relance sera proposée à J+7."""
+    if nouvelle.canal == "email" and not ADRESSE_EMAIL.fullmatch(nouvelle.destinataire):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Indique une adresse email valide.")
     with ouvrir_base() as c:
         entreprise = bd.entreprise_par_id(c, entreprise_id)
         if entreprise is None:

@@ -383,6 +383,38 @@ select {
   border-top: 1px solid var(--bordure);
 }
 
+/* Champ de saisie : destinataire d'un email, personne contactée sur LinkedIn */
+.champ {
+  width: 100%;
+  max-width: 360px;
+  padding: 7px 10px;
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: 6px;
+  font: inherit;
+  color: var(--texte);
+  transition: border-color 150ms;
+}
+
+.champ:hover {
+  border-color: var(--bordure-survol);
+}
+
+.champ:focus-visible {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.actions .champ {
+  width: auto;
+  min-width: 220px;
+}
+
+.bouton-copie {
+  margin-top: 10px;
+}
+
 /* Passer, Pas pour moi : poussés à droite de la barre d'actions */
 .actions-secondaires {
   display: flex;

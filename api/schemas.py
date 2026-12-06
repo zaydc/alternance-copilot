@@ -92,12 +92,18 @@ class Adresse(BaseModel):
     annuaire: bool = Field(description="Trouvée par un annuaire, pas publiée par l'entreprise : mention RGPD")
     detail: str
     source: str | None
+    texte: str = Field(description="Le message prêt à partir vers cette adresse : salutation, mention RGPD, signature")
 
 
 class OffreSite(BaseModel):
     """Offre d'alternance publiée sur le site de l'entreprise."""
 
     titre: str
+    url: str
+
+
+class Lien(BaseModel):
+    libelle: str
     url: str
 
 
@@ -122,6 +128,8 @@ class Dossier(BaseModel):
     offres_alternance: list[OffreSite]
     sources: list[str]
     adresses: list[Adresse]
+    texte: str = Field(description="Le message signé, pour une adresse saisie à la main")
+    liens_linkedin: list[Lien] = Field(description="Recherches LinkedIn à ouvrir soi-même (pas de scraping)")
 
 
 class NouvelleCandidature(BaseModel):
