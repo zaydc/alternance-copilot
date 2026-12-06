@@ -11,7 +11,7 @@ Documentation interactive : http://127.0.0.1:8000/api/docs
 from dotenv import load_dotenv
 from fastapi import FastAPI
 
-from api.routes import candidatures, entreprises, navigation, offres
+from api.routes import candidatures, entreprises, navigation, offres, preparations
 from api.schemas import Sante
 from src.config import CHEMIN_ENV
 
@@ -28,6 +28,7 @@ app.include_router(navigation.router, prefix="/api")
 app.include_router(offres.router, prefix="/api")
 app.include_router(candidatures.router, prefix="/api")
 app.include_router(entreprises.router, prefix="/api")
+app.include_router(preparations.router, prefix="/api")
 
 
 @app.get("/api/sante", tags=["système"])

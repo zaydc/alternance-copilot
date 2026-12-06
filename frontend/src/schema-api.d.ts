@@ -263,6 +263,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/preparation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lire Etat
+         * @description Où en est Claude. La page le relit toutes les 10 s tant qu'il travaille.
+         */
+        get: operations["lire_etat_api_preparation_get"];
+        put?: never;
+        /**
+         * Preparer En Plus
+         * @description « Préparer 5 de plus » : les entreprises de 50 salariés et plus les plus proches, jamais contactées, sont
+         *     mises en file, puis Claude les prépare en arrière-plan (≈ 1 min 30 chacune).
+         *
+         *     202 Accepted : la demande est acceptée, mais le travail se fait après la réponse.
+         */
+        post: operations["preparer_en_plus_api_preparation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/preparation/reprise": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reprendre
+         * @description « Relancer » : reprend la file en attente, par exemple après une limite Claude atteinte. Sans danger si Claude
+         *     travaille déjà : un verrou empêche deux processus de préparer en même temps.
+         */
+        post: operations["reprendre_api_preparation_reprise_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sante": {
         parameters: {
             query?: never;
@@ -377,6 +425,17 @@ export interface components {
             a_relancer: number;
         };
         /**
+         * DemandePreparation
+         * @description Corps de POST /api/preparation : combien d'entreprises faire préparer par Claude.
+         */
+        DemandePreparation: {
+            /**
+             * Nombre
+             * @description Chaque préparation prend ≈ 1 min 30 de travail à Claude
+             */
+            nombre: number;
+        };
+        /**
          * Dossier
          * @description Une candidature spontanée préparée par Claude : une carte de la page À envoyer.
          */
@@ -440,6 +499,29 @@ export interface components {
              * @description Une lettre de motivation rédigée pour l'entreprise est à télécharger
              */
             lettre: boolean;
+        };
+        /**
+         * EtatPreparation
+         * @description Où en est la préparation des candidatures par Claude, en arrière-plan.
+         */
+        EtatPreparation: {
+            /**
+             * En Cours
+             * @description L'entreprise que Claude prépare en ce moment
+             */
+            en_cours: string | null;
+            /** En Attente */
+            en_attente: number;
+            /**
+             * Raison Attente
+             * @description Pourquoi la file attend : limite Claude atteinte...
+             */
+            raison_attente: string | null;
+            /**
+             * Terminees
+             * @description Préparations finies, prêtes ou en échec : quand ce nombre change, la file À envoyer a bougé
+             */
+            terminees: number;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -933,6 +1015,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lire_etat_api_preparation_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EtatPreparation"];
+                };
+            };
+        };
+    };
+    preparer_en_plus_api_preparation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DemandePreparation"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EtatPreparation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reprendre_api_preparation_reprise_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EtatPreparation"];
                 };
             };
         };

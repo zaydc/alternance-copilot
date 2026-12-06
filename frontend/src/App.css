@@ -421,6 +421,17 @@ select {
   gap: 10px;
 }
 
+/* L'avancement de Claude, sous le titre de la page À envoyer */
+.suivi-preparation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  color: var(--texte-secondaire);
+  font-size: 13px;
+}
+
 /* Passer, Pas pour moi : poussés à droite de la barre d'actions */
 .actions-secondaires {
   display: flex;

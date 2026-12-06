@@ -3,12 +3,30 @@ import type { components } from './schema-api'
 
 type Dossier = components['schemas']['Dossier']
 type Canal = components['schemas']['NouvelleCandidature']['canal']
+type Preparation = components['schemas']['EtatPreparation']
+
+const A_PREPARER_EN_PLUS = 5
 
 // Le canal conseillé par l'API, tel qu'il s'affiche
 const CANAUX: Record<Dossier['canal'], string> = {
   email: 'Par email',
   site: 'Sur leur site',
   contact: 'Contact à trouver',
+}
+
+// Claude travaille encore : une entreprise en cours, ou d'autres en attente.
+// `preparation is Preparation` : après ce test, TypeScript sait que l'état n'est pas null
+function travaille(preparation: Preparation | null): preparation is Preparation {
+  return preparation !== null && (preparation.en_cours !== null || preparation.en_attente > 0)
+}
+
+// Une lecture (GET) : les données, ou une erreur si l'API répond autre chose que 200
+async function lire<T>(url: string): Promise<T> {
+  const reponse = await fetch(url)
+  if (!reponse.ok) {
+    throw new Error(`${url} : ${reponse.status}`)
+  }
+  return reponse.json()
 }
 
 export default function PageAEnvoyer() {
@@ -18,6 +36,7 @@ export default function PageAEnvoyer() {
   const [choisi, setChoisi] = useState<string | null>(null)
   const [passees, setPassees] = useState<string[]>([])
   const [bilan, setBilan] = useState<string | null>(null)
+  const [preparation, setPreparation] = useState<Preparation | null>(null)
 
   useEffect(() => {
     async function charger() {
@@ -31,7 +50,32 @@ export default function PageAEnvoyer() {
       setCharge(true)
     }
     charger().catch(() => setErreur("L'API ne répond pas."))
+    // L'avancement de Claude est un plus : s'il ne se lit pas, la file reste utilisable
+    lire<Preparation>('/api/preparation')
+      .then(setPreparation)
+      .catch(() => {})
   }, [])
+
+  // Tant que Claude travaille : l'avancement relu toutes les 10 s, et la file rechargée dès qu'une préparation
+  // se termine. Chaque nouvel état relance l'effet, donc le minuteur suivant ; au repos, plus rien n'est relu
+  useEffect(() => {
+    if (!travaille(preparation)) {
+      return
+    }
+    const minuteur = setTimeout(async () => {
+      try {
+        const etat = await lire<Preparation>('/api/preparation')
+        if (etat.terminees !== preparation.terminees) {
+          setDossiers(await lire<Dossier[]>('/api/a-envoyer'))
+        }
+        setPreparation(etat)
+      } catch {
+        setErreur("L'avancement de la préparation n'a pas pu être lu.")
+      }
+    }, 10_000)
+    // Page quittée, ou nouvel état avant la fin du délai : on annule ce minuteur
+    return () => clearTimeout(minuteur)
+  }, [preparation])
 
   // Candidature enregistrée ou entreprise écartée : elle sort de la file, la suivante s'affiche
   function retirer(dossier: Dossier, message: string) {
@@ -77,6 +121,26 @@ export default function PageAEnvoyer() {
     }
   }
 
+  // « Préparer 5 de plus » et « Relancer » : l'API met Claude au travail et renvoie le nouvel état
+  async function mettreAuTravail(url: string, corps?: object) {
+    setErreur(null)
+    try {
+      const reponse = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(corps ?? {}),
+      })
+      const donnees = await reponse.json()
+      if (reponse.ok) {
+        setPreparation(donnees)
+      } else {
+        setErreur(donnees.detail)
+      }
+    } catch {
+      setErreur("L'API ne répond pas.")
+    }
+  }
+
   // « Passer » : la candidature revient en fin de file, la première s'affiche
   function passer(dossier: Dossier) {
     setPassees((actuelles) => [
@@ -99,7 +163,18 @@ export default function PageAEnvoyer() {
     <main className="page">
       <header className="entete">
         <h1>À envoyer</h1>
+        <button
+          type="button"
+          className="bouton"
+          onClick={() => mettreAuTravail('/api/preparation', { nombre: A_PREPARER_EN_PLUS })}
+        >
+          Préparer {A_PREPARER_EN_PLUS} de plus
+        </button>
       </header>
+      <SuiviPreparation
+        preparation={preparation}
+        onRelancer={() => mettreAuTravail('/api/preparation/reprise')}
+      />
       {erreur && (
         <p role="alert" className="alerte">
           {erreur}
@@ -108,7 +183,9 @@ export default function PageAEnvoyer() {
       {bilan && <output className="alerte">{bilan}</output>}
       {charge && dossiers.length === 0 && (
         <p className="alerte">
-          Rien à envoyer pour l'instant : aucune candidature préparée par Claude.
+          {travaille(preparation)
+            ? "Claude prépare les prochaines candidatures : elles s'afficheront ici d'elles-mêmes."
+            : `Rien à envoyer pour l'instant : aucune candidature préparée par Claude. Demande-lui-en avec « Préparer ${A_PREPARER_EN_PLUS} de plus ».`}
         </p>
       )}
       <div className="liste-detail">
@@ -133,6 +210,39 @@ export default function PageAEnvoyer() {
         )}
       </div>
     </main>
+  )
+}
+
+// Où en est Claude, sous le titre ; rien quand il est au repos.
+// <output> : un lecteur d'écran annonce les changements de cette ligne
+function SuiviPreparation({
+  preparation,
+  onRelancer,
+}: {
+  preparation: Preparation | null
+  onRelancer: () => void
+}) {
+  if (!travaille(preparation)) {
+    return null
+  }
+  if (preparation.en_cours) {
+    return (
+      <output className="suivi-preparation">
+        Claude prépare {preparation.en_cours} (recherche, email, CV adapté)
+        {preparation.en_attente > 0 && `, ${preparation.en_attente} en attente`}. Tu peux fermer
+        l'application, il continue.
+      </output>
+    )
+  }
+  // Des entreprises en attente, mais personne ne travaille : limite Claude atteinte, ou ordinateur éteint
+  return (
+    <output className="suivi-preparation">
+      {preparation.en_attente} en attente de préparation
+      {preparation.raison_attente && ' : limite Claude atteinte, reprise plus tard'}
+      <button type="button" className="bouton" onClick={onRelancer}>
+        Relancer
+      </button>
+    </output>
   )
 }
 

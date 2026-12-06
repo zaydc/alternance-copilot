@@ -147,3 +147,20 @@ class Selection(BaseModel):
     """Corps de POST /api/entreprises/ecartees : les entreprises choisies."""
 
     entreprise_ids: list[str] = Field(min_length=1)
+
+
+class DemandePreparation(BaseModel):
+    """Corps de POST /api/preparation : combien d'entreprises faire préparer par Claude."""
+
+    nombre: int = Field(ge=1, le=10, description="Chaque préparation prend ≈ 1 min 30 de travail à Claude")
+
+
+class EtatPreparation(BaseModel):
+    """Où en est la préparation des candidatures par Claude, en arrière-plan."""
+
+    en_cours: str | None = Field(description="L'entreprise que Claude prépare en ce moment")
+    en_attente: int
+    raison_attente: str | None = Field(description="Pourquoi la file attend : limite Claude atteinte...")
+    terminees: int = Field(
+        description="Préparations finies, prêtes ou en échec : quand ce nombre change, la file À envoyer a bougé"
+    )

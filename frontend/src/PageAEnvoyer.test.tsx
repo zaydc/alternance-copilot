@@ -1,10 +1,14 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import PageAEnvoyer from './PageAEnvoyer'
 
 import type { components } from './schema-api'
 
 type Dossier = components['schemas']['Dossier']
+type Preparation = components['schemas']['EtatPreparation']
+type Reponse = { status?: number; corps?: unknown }
+
+const REPOS: Preparation = { en_cours: null, en_attente: 0, raison_attente: null, terminees: 0 }
 
 function dossier(champs: Partial<Dossier>): Dossier {
   return {
@@ -34,7 +38,34 @@ function dossier(champs: Partial<Dossier>): Dossier {
   }
 }
 
+// Une fausse API : pour chaque route (« méthode url »), ses réponses dans l'ordre, la dernière se répète.
+// Une Response neuve à chaque appel : son corps ne se lit qu'une fois
+function simulerApi(routes: Record<string, Reponse[]>) {
+  const faux = vi.fn<typeof fetch>(async (url, init) => {
+    const route = `${init?.method ?? 'GET'} ${String(url)}`
+    const reponses = routes[route]
+    if (!reponses) {
+      throw new Error(`Route non simulée : ${route}`)
+    }
+    const reponse: Reponse = (reponses.length > 1 ? reponses.shift() : reponses[0]) ?? {}
+    const { status = 200, corps } = reponse
+    return new Response(corps === undefined ? null : JSON.stringify(corps), { status })
+  })
+  vi.stubGlobal('fetch', faux)
+  return faux
+}
+
+// La file donnée, Claude au repos, et les autres routes utiles au test
+function simulerFile(dossiers: Dossier[], autres: Record<string, Reponse[]> = {}) {
+  return simulerApi({
+    'GET /api/a-envoyer': [{ corps: dossiers }],
+    'GET /api/preparation': [{ corps: REPOS }],
+    ...autres,
+  })
+}
+
 afterEach(() => {
+  vi.useRealTimers()
   vi.unstubAllGlobals()
 })
 
@@ -43,7 +74,7 @@ test('affiche la file et la candidature choisie', async () => {
     dossier({ entreprise_id: 'a', nom: 'QANTEV', ce_que_fait: 'Logiciel pour les assureurs.' }),
     dossier({ entreprise_id: 'b', nom: 'WYLR', canal: 'contact', corps: 'Bonjour WYLR,' }),
   ]
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(dossiers))))
+  simulerFile(dossiers)
 
   render(<PageAEnvoyer />)
 
@@ -66,7 +97,7 @@ test('affiche la file et la candidature choisie', async () => {
 })
 
 test('signale une file vide une fois chargée', async () => {
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('[]')))
+  simulerFile([])
 
   render(<PageAEnvoyer />)
 
@@ -74,22 +105,17 @@ test('signale une file vide une fois chargée', async () => {
 })
 
 test("« J'ai postulé sur leur site » enregistre la candidature et passe à la suivante", async () => {
-  const faux = vi
-    .fn<typeof fetch>()
-    .mockResolvedValueOnce(
-      new Response(
-        JSON.stringify([
-          dossier({ entreprise_id: 'a', nom: 'QANTEV', page_carrieres: 'https://qantev.fr/jobs' }),
-          dossier({ entreprise_id: 'b', nom: 'WYLR', corps: 'Bonjour WYLR,' }),
-        ]),
-      ),
-    )
-    .mockResolvedValueOnce(
-      new Response(JSON.stringify({ id: 1, statut: 'envoyée', date_envoi: '2026-12-06' }), {
-        status: 201,
-      }),
-    )
-  vi.stubGlobal('fetch', faux)
+  const faux = simulerFile(
+    [
+      dossier({ entreprise_id: 'a', nom: 'QANTEV', page_carrieres: 'https://qantev.fr/jobs' }),
+      dossier({ entreprise_id: 'b', nom: 'WYLR', corps: 'Bonjour WYLR,' }),
+    ],
+    {
+      'POST /api/entreprises/a/candidature': [
+        { status: 201, corps: { id: 1, statut: 'envoyée', date_envoi: '2026-12-06' } },
+      ],
+    },
+  )
 
   render(<PageAEnvoyer />)
   expect(await screen.findByRole('link', { name: 'Page carrières' })).toHaveAttribute(
@@ -116,7 +142,7 @@ test('« Passer » remet la candidature en fin de file', async () => {
     dossier({ entreprise_id: 'b', nom: 'WYLR' }),
     dossier({ entreprise_id: 'c', nom: 'BLUEWAY' }),
   ]
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(dossiers))))
+  simulerFile(dossiers)
 
   render(<PageAEnvoyer />)
   await screen.findAllByRole('article')
@@ -128,11 +154,9 @@ test('« Passer » remet la candidature en fin de file', async () => {
 })
 
 test('« Pas pour moi » écarte l’entreprise', async () => {
-  const faux = vi
-    .fn<typeof fetch>()
-    .mockResolvedValueOnce(new Response(JSON.stringify([dossier({ entreprise_id: 'a' })])))
-    .mockResolvedValueOnce(new Response(null, { status: 204 }))
-  vi.stubGlobal('fetch', faux)
+  const faux = simulerFile([dossier({ entreprise_id: 'a' })], {
+    'POST /api/entreprises/ecartees': [{ status: 204 }],
+  })
 
   render(<PageAEnvoyer />)
   fireEvent.click(await screen.findByRole('button', { name: 'Pas pour moi' }))
@@ -155,17 +179,10 @@ test("par email : le message suit le destinataire, « Je l'ai envoyée » l'enre
     source: null,
     texte: 'Bonjour Jeanne Martin,',
   }
-  const faux = vi
-    .fn<typeof fetch>()
-    .mockResolvedValueOnce(
-      new Response(
-        JSON.stringify([
-          dossier({ canal: 'email', adresses: [jeanne], texte: 'Madame, Monsieur,' }),
-        ]),
-      ),
-    )
-    .mockResolvedValueOnce(new Response('{}', { status: 201 }))
-  vi.stubGlobal('fetch', faux)
+  const faux = simulerFile(
+    [dossier({ canal: 'email', adresses: [jeanne], texte: 'Madame, Monsieur,' })],
+    { 'POST /api/entreprises/a/candidature': [{ status: 201, corps: {} }] },
+  )
 
   render(<PageAEnvoyer />)
 
@@ -191,26 +208,21 @@ test("par email : le message suit le destinataire, « Je l'ai envoyée » l'enre
 })
 
 test('par LinkedIn : « Invitation envoyée » demande la personne contactée', async () => {
-  const faux = vi
-    .fn<typeof fetch>()
-    .mockResolvedValueOnce(
-      new Response(
-        JSON.stringify([
-          dossier({
-            canal: 'contact',
-            note_linkedin: 'Bonjour, votre produit m’intéresse.',
-            liens_linkedin: [
-              {
-                libelle: 'Recrutement / RH',
-                url: 'https://www.linkedin.com/search/results/people/',
-              },
-            ],
-          }),
-        ]),
-      ),
-    )
-    .mockResolvedValueOnce(new Response('{}', { status: 201 }))
-  vi.stubGlobal('fetch', faux)
+  const faux = simulerFile(
+    [
+      dossier({
+        canal: 'contact',
+        note_linkedin: 'Bonjour, votre produit m’intéresse.',
+        liens_linkedin: [
+          {
+            libelle: 'Recrutement / RH',
+            url: 'https://www.linkedin.com/search/results/people/',
+          },
+        ],
+      }),
+    ],
+    { 'POST /api/entreprises/a/candidature': [{ status: 201, corps: {} }] },
+  )
 
   render(<PageAEnvoyer />)
 
@@ -234,7 +246,7 @@ test('par LinkedIn : « Invitation envoyée » demande la personne contactée', 
 
 test("pièces à joindre : le CV et la lettre se téléchargent depuis l'API", async () => {
   const dossiers = [dossier({ entreprise_id: 'qantev', cv: 'adapte', lettre: true })]
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(dossiers))))
+  simulerFile(dossiers)
 
   render(<PageAEnvoyer />)
 
@@ -253,7 +265,7 @@ test('pièces à joindre : le CV du profil à défaut, rien sans CV ni sur Linke
     dossier({ entreprise_id: 'b', nom: 'HIBOO', cv: null }),
     dossier({ entreprise_id: 'c', nom: 'WYLR', canal: 'contact' }),
   ]
-  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(dossiers))))
+  simulerFile(dossiers)
 
   render(<PageAEnvoyer />)
 
@@ -273,5 +285,86 @@ test('pièces à joindre : le CV du profil à défaut, rien sans CV ni sur Linke
   // Une invitation LinkedIn n'a pas de pièce jointe
   expect(screen.getByRole('region', { name: 'Candidature choisie' })).not.toHaveTextContent(
     'Pièces à joindre',
+  )
+})
+
+test('« Préparer 5 de plus » met Claude au travail', async () => {
+  const faux = simulerFile([], {
+    'POST /api/preparation': [{ status: 202, corps: { ...REPOS, en_attente: 5 } }],
+  })
+
+  render(<PageAEnvoyer />)
+  await screen.findByText(/Rien à envoyer pour l'instant/)
+  fireEvent.click(screen.getByRole('button', { name: 'Préparer 5 de plus' }))
+
+  expect(await screen.findByText('5 en attente de préparation')).toBeInTheDocument()
+  expect(screen.getByText(/Claude prépare les prochaines candidatures/)).toBeInTheDocument()
+  expect(faux).toHaveBeenLastCalledWith('/api/preparation', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nombre: 5 }),
+  })
+})
+
+test("« Préparer 5 de plus » affiche le refus de l'API", async () => {
+  simulerFile([], {
+    'POST /api/preparation': [{ status: 409, corps: { detail: 'Importe ton CV dans Profil.' } }],
+  })
+
+  render(<PageAEnvoyer />)
+  await screen.findByText(/Rien à envoyer pour l'instant/)
+  fireEvent.click(screen.getByRole('button', { name: 'Préparer 5 de plus' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Importe ton CV dans Profil.')
+})
+
+test("l'avancement se relit tout seul et la candidature préparée apparaît", async () => {
+  // Faux minuteurs : le test avance l'horloge de 10 s sans les attendre
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  const faux = simulerApi({
+    'GET /api/a-envoyer': [{ corps: [] }, { corps: [dossier({ nom: 'QANTEV' })] }],
+    'GET /api/preparation': [
+      { corps: { ...REPOS, en_cours: 'QANTEV' } },
+      { corps: { ...REPOS, terminees: 1 } },
+    ],
+  })
+
+  render(<PageAEnvoyer />)
+  expect(await screen.findByText(/Claude prépare QANTEV/)).toBeInTheDocument()
+
+  // 10 s plus tard : la préparation est finie, la file est relue
+  await act(() => vi.advanceTimersByTimeAsync(10_000))
+
+  expect(await screen.findByRole('article')).toHaveTextContent('QANTEV')
+  expect(screen.queryByText(/Claude prépare/)).not.toBeInTheDocument()
+
+  // Claude au repos : plus rien n'est relu
+  await act(() => vi.advanceTimersByTimeAsync(30_000))
+  expect(faux.mock.calls.filter(([url]) => url === '/api/preparation')).toHaveLength(2)
+})
+
+test('limite Claude atteinte : « Relancer » reprend la préparation', async () => {
+  const faux = simulerApi({
+    'GET /api/a-envoyer': [{ corps: [] }],
+    'GET /api/preparation': [
+      { corps: { ...REPOS, en_attente: 3, raison_attente: 'Reportée : limite atteinte' } },
+    ],
+    'POST /api/preparation/reprise': [
+      { status: 202, corps: { ...REPOS, en_cours: 'QANTEV', en_attente: 2 } },
+    ],
+  })
+
+  render(<PageAEnvoyer />)
+  expect(
+    await screen.findByText(
+      '3 en attente de préparation : limite Claude atteinte, reprise plus tard',
+    ),
+  ).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Relancer' }))
+
+  expect(await screen.findByText(/Claude prépare QANTEV/)).toHaveTextContent('2 en attente')
+  expect(faux).toHaveBeenLastCalledWith(
+    '/api/preparation/reprise',
+    expect.objectContaining({ method: 'POST' }),
   )
 })
