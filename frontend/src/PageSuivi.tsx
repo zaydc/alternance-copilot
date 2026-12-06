@@ -6,6 +6,9 @@ type CandidatureSuivie = components['schemas']['CandidatureSuivie']
 // Statuts d'une candidature qui attend encore une réponse
 const EN_COURS = ['envoyée', 'relancée']
 
+// Les statuts que l'API accepte (ChangementStatut, côté Python)
+const STATUTS = ['envoyée', 'relancée', 'entretien', 'refus', 'sans suite']
+
 export default function PageSuivi() {
   const [candidatures, setCandidatures] = useState<CandidatureSuivie[]>([])
   const [erreur, setErreur] = useState<string | null>(null)
@@ -22,6 +25,26 @@ export default function PageSuivi() {
     }
     charger().catch(() => setErreur("L'API ne répond pas."))
   }, [])
+
+  async function changerStatut(id: number, statut: string) {
+    try {
+      const reponse = await fetch(`/api/candidatures/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ statut }),
+      })
+      const donnees = await reponse.json()
+      if (reponse.ok) {
+        setCandidatures(
+          candidatures.map((candidature) => (candidature.id === id ? donnees : candidature)),
+        )
+      } else {
+        setErreur("Le statut n'a pas pu être changé.")
+      }
+    } catch {
+      setErreur("L'API ne répond pas.")
+    }
+  }
 
   const compteurs = [
     { libelle: 'Candidatures', valeur: candidatures.length },
@@ -84,7 +107,17 @@ export default function PageSuivi() {
                 </td>
                 <td className="mono">{candidature.nb_relances}</td>
                 <td>
-                  <span className="tag">{candidature.statut}</span>
+                  <select
+                    aria-label={`Statut de ${candidature.nom}`}
+                    value={candidature.statut}
+                    onChange={(evenement) => changerStatut(candidature.id, evenement.target.value)}
+                  >
+                    {STATUTS.map((statut) => (
+                      <option key={statut} value={statut}>
+                        {statut}
+                      </option>
+                    ))}
+                  </select>
                   {candidature.a_relancer && <span className="tag">À relancer</span>}
                 </td>
               </tr>

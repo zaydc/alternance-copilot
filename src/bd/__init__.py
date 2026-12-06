@@ -67,6 +67,7 @@ from src.bd.suivi import (
     DELAI_RELANCE_JOURS,
     MAX_RELANCES,
     STATUTS_EN_COURS,
+    candidature_par_id,
     candidatures,
     candidatures_a_relancer,
     changer_statut,

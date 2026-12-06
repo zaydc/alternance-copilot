@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from src import bd
 
 
-def ajouter_candidature(nom: str, il_y_a_jours: int = 0) -> None:
+def ajouter_candidature(nom: str, il_y_a_jours: int = 0) -> int:
     """Une candidature par email, envoyée il y a `il_y_a_jours` jours et restée sans réponse."""
     date = (datetime.now(UTC) - timedelta(days=il_y_a_jours)).isoformat(timespec="seconds")
     with closing(bd.connecter()) as c:
@@ -17,6 +17,7 @@ def ajouter_candidature(nom: str, il_y_a_jours: int = 0) -> None:
             c.execute(
                 "UPDATE candidatures SET date_envoi = ?, derniere_action = ? WHERE id = ?", (date, date, candidature_id)
             )
+    return candidature_id
 
 
 def test_candidatures(client: TestClient) -> None:
@@ -33,3 +34,29 @@ def test_candidatures(client: TestClient) -> None:
     # Les plus récentes d'abord
     noms = [x["nom"] for x in reponse.json()]
     assert noms.index("ika (récente)") < noms.index("Cegedim (sans réponse depuis 10 jours)")
+
+
+def test_changer_statut(client: TestClient) -> None:
+    candidature_id = ajouter_candidature("Arenametrix (refus)", il_y_a_jours=10)
+
+    reponse = client.patch(f"/api/candidatures/{candidature_id}", json={"statut": "refus"})
+
+    assert reponse.status_code == 200
+    assert reponse.json()["statut"] == "refus"
+    # Sans réponse depuis 10 jours, elle était à relancer ; après un refus, plus de relance
+    assert reponse.json()["a_relancer"] is False
+
+
+def test_changer_statut_inconnu(client: TestClient) -> None:
+    candidature_id = ajouter_candidature("Cegedim (statut inventé)")
+
+    reponse = client.patch(f"/api/candidatures/{candidature_id}", json={"statut": "acceptée"})
+
+    assert reponse.status_code == 422
+
+
+def test_changer_statut_candidature_inconnue(client: TestClient) -> None:
+    reponse = client.patch("/api/candidatures/999999", json={"statut": "refus"})
+
+    assert reponse.status_code == 404
+    assert reponse.json()["detail"] == "Candidature inconnue."

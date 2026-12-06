@@ -41,6 +41,8 @@ def candidatures_a_relancer(connexion: sqlite3.Connection) -> list[sqlite3.Row]:
         (*STATUTS_EN_COURS, MAX_RELANCES, DELAI_RELANCE_JOURS),
     ).fetchall()
 
+def candidature_par_id(connexion: sqlite3.Connection, candidature_id: int) -> sqlite3.Row | None:
+    return connexion.execute("SELECT * FROM candidatures WHERE id = ?", (candidature_id,)).fetchone()
 
 def changer_statut(connexion: sqlite3.Connection, candidature_id: int, statut: str) -> None:
     with connexion:

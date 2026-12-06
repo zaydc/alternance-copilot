@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import PageSuivi from './PageSuivi'
 
@@ -47,4 +47,32 @@ test('affiche les compteurs et la liste des candidatures', async () => {
   // Candidatures, en attente de réponse, entretiens, refus, à relancer
   const valeurs = screen.getAllByRole('definition').map((valeur) => valeur.textContent)
   expect(valeurs).toEqual(['4', '2', '1', '1', '1'])
+})
+
+test('changer le statut met à jour la ligne et les compteurs', async () => {
+  const faux = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify([candidature({ id: 7, nom: 'ika', a_relancer: true })])),
+    )
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify(candidature({ id: 7, nom: 'ika', statut: 'entretien' }))),
+    )
+  vi.stubGlobal('fetch', faux)
+
+  render(<PageSuivi />)
+  fireEvent.change(await screen.findByLabelText('Statut de ika'), {
+    target: { value: 'entretien' },
+  })
+
+  // Candidatures, en attente de réponse, entretiens, refus, à relancer
+  await waitFor(() => {
+    const valeurs = screen.getAllByRole('definition').map((valeur) => valeur.textContent)
+    expect(valeurs).toEqual(['1', '0', '1', '0', '0'])
+  })
+  expect(faux).toHaveBeenLastCalledWith('/api/candidatures/7', {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ statut: 'entretien' }),
+  })
 })

@@ -67,3 +67,9 @@ class CandidatureSuivie(BaseModel):
     nb_relances: int
     date_envoi: str
     a_relancer: bool
+
+
+class ChangementStatut(BaseModel):
+    """Corps de PATCH /api/candidatures/{id} : le nouveau statut choisi dans le tableau."""
+
+    statut: Literal["envoyée", "relancée", "entretien", "refus", "sans suite"]

@@ -137,7 +137,8 @@ select {
   font-size: 13px;
 }
 
-.filtre select {
+.filtre select,
+.tableau select {
   appearance: none;
   padding: 6px 30px 6px 10px;
   background: var(--surface)
@@ -151,11 +152,13 @@ select {
   transition: border-color 150ms;
 }
 
-.filtre select:hover {
+.filtre select:hover,
+.tableau select:hover {
   border-color: var(--bordure-survol);
 }
 
-.filtre select:focus-visible {
+.filtre select:focus-visible,
+.tableau select:focus-visible {
   border-color: var(--accent);
   outline: 2px solid var(--accent);
   outline-offset: 1px;
@@ -465,6 +468,14 @@ select {
 
 .tag + .tag {
   margin-left: 6px;
+}
+
+/* Statut modifiable dans le tableau : même menu que les filtres, en plus discret */
+.tableau select {
+  margin-right: 8px;
+  padding: 4px 28px 4px 8px;
+  color: var(--texte);
+  font-weight: 400;
 }
 
 /* Écran étroit : une colonne, le détail sous la liste */

@@ -101,6 +101,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidatures/{candidature_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Changer Statut
+         * @description Nouveau statut choisi dans le tableau de la page Suivi : réponse reçue, refus, candidature close...
+         */
+        patch: operations["changer_statut_api_candidatures__candidature_id__patch"];
+        trace?: never;
+    };
     "/api/sante": {
         parameters: {
             query?: never;
@@ -158,6 +178,17 @@ export interface components {
             date_envoi: string;
             /** A Relancer */
             a_relancer: boolean;
+        };
+        /**
+         * ChangementStatut
+         * @description Corps de PATCH /api/candidatures/{id} : le nouveau statut choisi dans le tableau.
+         */
+        ChangementStatut: {
+            /**
+             * Statut
+             * @enum {string}
+             */
+            statut: "envoyée" | "relancée" | "entretien" | "refus" | "sans suite";
         };
         /**
          * Compteurs
@@ -376,6 +407,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CandidatureSuivie"][];
+                };
+            };
+        };
+    };
+    changer_statut_api_candidatures__candidature_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                candidature_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangementStatut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidatureSuivie"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
