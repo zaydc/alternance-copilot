@@ -418,6 +418,55 @@ select {
   opacity: 0.6;
 }
 
+/* Page Suivi : compteurs et tableau des candidatures */
+.compteurs {
+  margin: 0 0 24px;
+}
+
+.compteurs dd {
+  font-size: 20px;
+}
+
+.cadre-tableau {
+  overflow-x: auto;
+  background: var(--surface);
+  border: 1px solid var(--bordure);
+  border-radius: 8px;
+}
+
+.tableau {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tableau th {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--bordure);
+  color: var(--texte-secondaire);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.tableau td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--bordure);
+}
+
+.tableau tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* Colonne Statut : les étiquettes restent sur une ligne */
+.tableau td:last-child {
+  white-space: nowrap;
+}
+
+.tag + .tag {
+  margin-left: 6px;
+}
+
 /* Écran étroit : une colonne, le détail sous la liste */
 @media (max-width: 860px) {
   .offres {

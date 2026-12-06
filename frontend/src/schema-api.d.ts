@@ -81,6 +81,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/candidatures": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lister Candidatures
+         * @description Toutes les candidatures, les plus récentes d'abord ; celles dont la relance est due sont marquées.
+         */
+        get: operations["lister_candidatures_api_candidatures_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sante": {
         parameters: {
             query?: never;
@@ -116,6 +136,28 @@ export interface components {
             statut: string;
             /** Date Envoi */
             date_envoi: string;
+        };
+        /**
+         * CandidatureSuivie
+         * @description Une ligne de la page Suivi : une candidature envoyée et où elle en est.
+         */
+        CandidatureSuivie: {
+            /** Id */
+            id: number;
+            /** Nom */
+            nom: string;
+            /** Canal */
+            canal: string;
+            /** Destinataire */
+            destinataire: string | null;
+            /** Statut */
+            statut: string;
+            /** Nb Relances */
+            nb_relances: number;
+            /** Date Envoi */
+            date_envoi: string;
+            /** A Relancer */
+            a_relancer: boolean;
         };
         /**
          * Compteurs
@@ -314,6 +356,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Notation"];
+                };
+            };
+        };
+    };
+    lister_candidatures_api_candidatures_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CandidatureSuivie"][];
                 };
             };
         };
