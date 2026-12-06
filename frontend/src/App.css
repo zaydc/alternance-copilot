@@ -415,6 +415,12 @@ select {
   margin-top: 10px;
 }
 
+.pieces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
 /* Passer, Pas pour moi : poussés à droite de la barre d'actions */
 .actions-secondaires {
   display: flex;

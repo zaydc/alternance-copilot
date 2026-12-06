@@ -279,6 +279,7 @@ function DetailDossier({
           ))}
         </p>
       )}
+      {dossier.canal !== 'contact' && <PiecesAJoindre dossier={dossier} />}
       <div className="actions">
         {dossier.canal === 'site' && (
           <>
@@ -352,6 +353,30 @@ function DetailDossier({
         </div>
       </div>
     </section>
+  )
+}
+
+// Le CV et la lettre, servis en PDF par l'API : à joindre à l'email ou au formulaire du site.
+// `download` : le navigateur enregistre le fichier, sous le nom donné par l'API, au lieu de l'ouvrir
+function PiecesAJoindre({ dossier }: { dossier: Dossier }) {
+  const url = `/api/entreprises/${dossier.entreprise_id}`
+  return (
+    <>
+      <h3>Pièces à joindre</h3>
+      <div className="pieces">
+        {dossier.cv && (
+          <a className="bouton" href={`${url}/cv`} download>
+            {dossier.cv === 'adapte' ? 'CV adapté' : 'Mon CV (pas de CV adapté)'}
+          </a>
+        )}
+        {dossier.lettre && (
+          <a className="bouton" href={`${url}/lettre`} download>
+            Lettre de motivation
+          </a>
+        )}
+      </div>
+      {!dossier.cv && <p className="meta">Aucun CV à joindre : importe ton CV dans Profil.</p>}
+    </>
   )
 }
 

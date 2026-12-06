@@ -28,6 +28,8 @@ function dossier(champs: Partial<Dossier>): Dossier {
     adresses: [],
     texte: 'Madame, Monsieur,',
     liens_linkedin: [],
+    cv: 'profil',
+    lettre: false,
     ...champs,
   }
 }
@@ -228,4 +230,48 @@ test('par LinkedIn : « Invitation envoyée » demande la personne contactée', 
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ canal: 'linkedin', destinataire: 'Jeanne Martin' }),
   })
+})
+
+test("pièces à joindre : le CV et la lettre se téléchargent depuis l'API", async () => {
+  const dossiers = [dossier({ entreprise_id: 'qantev', cv: 'adapte', lettre: true })]
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(dossiers))))
+
+  render(<PageAEnvoyer />)
+
+  const cv = await screen.findByRole('link', { name: 'CV adapté' })
+  expect(cv).toHaveAttribute('href', '/api/entreprises/qantev/cv')
+  expect(cv).toHaveAttribute('download')
+  expect(screen.getByRole('link', { name: 'Lettre de motivation' })).toHaveAttribute(
+    'href',
+    '/api/entreprises/qantev/lettre',
+  )
+})
+
+test('pièces à joindre : le CV du profil à défaut, rien sans CV ni sur LinkedIn', async () => {
+  const dossiers = [
+    dossier({ entreprise_id: 'a', nom: 'QANTEV', canal: 'email', cv: 'profil' }),
+    dossier({ entreprise_id: 'b', nom: 'HIBOO', cv: null }),
+    dossier({ entreprise_id: 'c', nom: 'WYLR', canal: 'contact' }),
+  ]
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(dossiers))))
+
+  render(<PageAEnvoyer />)
+
+  // Par email aussi : le CV se joint à l'email
+  expect(await screen.findByRole('link', { name: 'Mon CV (pas de CV adapté)' })).toBeInTheDocument()
+  expect(screen.queryByRole('link', { name: 'Lettre de motivation' })).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'HIBOO' }))
+
+  expect(screen.getByRole('region', { name: 'Candidature choisie' })).toHaveTextContent(
+    'Aucun CV à joindre : importe ton CV dans Profil.',
+  )
+  expect(screen.queryByRole('link', { name: /CV/ })).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'WYLR' }))
+
+  // Une invitation LinkedIn n'a pas de pièce jointe
+  expect(screen.getByRole('region', { name: 'Candidature choisie' })).not.toHaveTextContent(
+    'Pièces à joindre',
+  )
 })

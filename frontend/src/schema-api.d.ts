@@ -223,6 +223,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/entreprises/{entreprise_id}/cv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telecharger Cv
+         * @description Le CV à joindre, en PDF : adapté à l'entreprise s'il existe, sinon celui du profil.
+         */
+        get: operations["telecharger_cv_api_entreprises__entreprise_id__cv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entreprises/{entreprise_id}/lettre": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telecharger Lettre
+         * @description La lettre de motivation rédigée pour l'entreprise, en PDF.
+         */
+        get: operations["telecharger_lettre_api_entreprises__entreprise_id__lettre_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sante": {
         parameters: {
             query?: never;
@@ -390,6 +430,16 @@ export interface components {
              * @description Recherches LinkedIn à ouvrir soi-même (pas de scraping)
              */
             liens_linkedin: components["schemas"]["Lien"][];
+            /**
+             * Cv
+             * @description Le CV à joindre : adapté à l'entreprise, celui du profil, ou aucun
+             */
+            cv: ("adapte" | "profil") | null;
+            /**
+             * Lettre
+             * @description Une lettre de motivation rédigée pour l'entreprise est à télécharger
+             */
+            lettre: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -813,6 +863,64 @@ export interface operations {
         responses: {
             /** @description Successful Response */
             204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    telecharger_cv_api_entreprises__entreprise_id__cv_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entreprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    telecharger_lettre_api_entreprises__entreprise_id__lettre_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entreprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };

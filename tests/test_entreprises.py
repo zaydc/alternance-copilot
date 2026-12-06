@@ -1,6 +1,7 @@
 """Tests des routes des candidatures spontanées."""
 
 from contextlib import closing
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -116,3 +117,72 @@ def test_candidature_email_invalide(client: TestClient) -> None:
 
     assert reponse.status_code == 422
     assert reponse.json()["detail"] == "Indique une adresse email valide."
+
+
+def pdf(chemin: Path, contenu: bytes) -> Path:
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    chemin.write_bytes(contenu)
+    return chemin
+
+
+def test_pieces_a_joindre(client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    # Des fichiers temporaires à la place de data/ : le test ne dépend pas de mes vrais documents
+    monkeypatch.setattr("api.routes.entreprises.CHEMIN_CV", pdf(tmp_path / "cv.pdf", b"CV du profil"))
+    monkeypatch.setattr("api.routes.entreprises.DOSSIER_CV", tmp_path / "cv_adaptes")
+    monkeypatch.setattr("api.routes.entreprises.DOSSIER_LETTRES", tmp_path / "lettres")
+    pdf(tmp_path / "cv_adaptes" / "cv-adapte.pdf", b"CV adapte")
+    pdf(tmp_path / "lettres" / "lettre.pdf", b"Lettre")
+    adaptee = ajouter_entreprise("Adaptee", 3.0, {})
+    profil = ajouter_entreprise("Profil seul", 4.0, {})
+    with closing(bd.connecter()) as c:
+        # Chemins enregistrés avant un déplacement du projet : les fichiers sont retrouvés par leur nom
+        bd.inserer(
+            c,
+            "cv_adaptes",
+            {
+                "offre_id": f"ent-{adaptee}",
+                "chemin_pdf": "/ancien/projet/data/cv_adaptes/cv-adapte.pdf",
+                "changements": [],
+                "alertes": [],
+                "date": bd.maintenant(),
+            },
+        )
+        bd.inserer(
+            c,
+            "lettres_adaptees",
+            {
+                "offre_id": f"ent-{adaptee}",
+                "chemin_pdf": "/ancien/projet/data/lettres/lettre.pdf",
+                "objet": "Candidature",
+                "paragraphes": [],
+                "date": bd.maintenant(),
+            },
+        )
+
+    dossiers = {d["nom"]: d for d in client.get("/api/a-envoyer").json()}
+    cv = client.get(f"/api/entreprises/{adaptee}/cv")
+    lettre = client.get(f"/api/entreprises/{adaptee}/lettre")
+
+    assert (dossiers["Adaptee"]["cv"], dossiers["Adaptee"]["lettre"]) == ("adapte", True)
+    assert (dossiers["Profil seul"]["cv"], dossiers["Profil seul"]["lettre"]) == ("profil", False)
+    assert cv.content == b"CV adapte"
+    assert cv.headers["content-type"] == "application/pdf"
+    # Le nom du fichier que l'entreprise recevra
+    assert cv.headers["content-disposition"].endswith('_CV_Adaptee.pdf"')
+    assert lettre.content == b"Lettre"
+    assert lettre.headers["content-disposition"].endswith('_LM_Adaptee.pdf"')
+    # Pas de CV adapté : celui du profil ; pas de lettre : 404
+    assert client.get(f"/api/entreprises/{profil}/cv").content == b"CV du profil"
+    assert client.get(f"/api/entreprises/{profil}/lettre").status_code == 404
+
+
+def test_sans_cv(client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    monkeypatch.setattr("api.routes.entreprises.CHEMIN_CV", tmp_path / "absent.pdf")
+    entreprise_id = ajouter_entreprise("Sans CV", 5.0, {})
+
+    dossier = next(d for d in client.get("/api/a-envoyer").json() if d["nom"] == "Sans CV")
+    reponse = client.get(f"/api/entreprises/{entreprise_id}/cv")
+
+    assert dossier["cv"] is None
+    assert reponse.status_code == 404
+    assert reponse.json()["detail"] == "Aucun CV à joindre : importe ton CV dans Profil."

@@ -130,6 +130,10 @@ class Dossier(BaseModel):
     adresses: list[Adresse]
     texte: str = Field(description="Le message signé, pour une adresse saisie à la main")
     liens_linkedin: list[Lien] = Field(description="Recherches LinkedIn à ouvrir soi-même (pas de scraping)")
+    cv: Literal["adapte", "profil"] | None = Field(
+        description="Le CV à joindre : adapté à l'entreprise, celui du profil, ou aucun"
+    )
+    lettre: bool = Field(description="Une lettre de motivation rédigée pour l'entreprise est à télécharger")
 
 
 class NouvelleCandidature(BaseModel):

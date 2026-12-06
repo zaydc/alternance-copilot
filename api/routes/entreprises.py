@@ -3,15 +3,22 @@
 import json
 import re
 import sqlite3
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, status
+from fastapi.responses import FileResponse
 
 from api.base import ouvrir_base
 from api.schemas import Candidature, Dossier, NouvelleCandidature, Selection
 from src import bd
+from src.candidat.profil import CHEMIN_CV
 from src.candidatures import preparation
 from src.candidatures.candidature import lire_signature
+from src.candidatures.cibles import PREFIXE_ENTREPRISE
 from src.destinataires import contacts, hunter
+from src.documents import cv_adapte, lettre
+from src.documents.cv_adapte import DOSSIER_CV
+from src.documents.lettre import DOSSIER_LETTRES
 
 router = APIRouter(tags=["entreprises"])
 
@@ -38,6 +45,30 @@ def texte_final(corps: str, nom: str | None, annuaire: bool, signature: str) -> 
     return f"{corps}\n\n{signature}"
 
 
+def retrouver(chemin_enregistre: str, dossier: Path) -> Path | None:
+    """Le PDF dont la base garde le chemin. Ce chemin est absolu : si le projet a été déplacé depuis, le fichier
+    est retrouvé par son nom dans le dossier où il a été rangé."""
+    for chemin in (Path(chemin_enregistre), dossier / Path(chemin_enregistre).name):
+        if chemin.exists():
+            return chemin
+    return None
+
+
+def cv_a_joindre(c: sqlite3.Connection, entreprise_id: str) -> tuple[Path, bool] | None:
+    """(fichier, adapté ?) : le dernier CV adapté à l'entreprise, sinon le CV du profil, sinon rien."""
+    versions = bd.cv_adaptes(c, PREFIXE_ENTREPRISE + entreprise_id)
+    adapte = retrouver(versions[0]["chemin_pdf"], DOSSIER_CV) if versions else None
+    if adapte:
+        return adapte, True
+    return (CHEMIN_CV, False) if CHEMIN_CV.exists() else None
+
+
+def lettre_a_joindre(c: sqlite3.Connection, entreprise_id: str) -> Path | None:
+    """La dernière lettre de motivation rédigée pour l'entreprise, s'il y en a une."""
+    versions = bd.lettres_adaptees(c, PREFIXE_ENTREPRISE + entreprise_id)
+    return retrouver(versions[0]["chemin_pdf"], DOSSIER_LETTRES) if versions else None
+
+
 def dossier(c: sqlite3.Connection, entreprise: sqlite3.Row) -> dict:
     """Tout ce qu'il faut pour candidater : le dernier email rédigé, les adresses classées, le canal conseillé."""
     email = bd.emails_entreprise(c, entreprise["id"])[0]
@@ -57,6 +88,7 @@ def dossier(c: sqlite3.Connection, entreprise: sqlite3.Row) -> dict:
     else:
         canal = "email" if adresses else "contact"
     signature = lire_signature()
+    cv = cv_a_joindre(c, entreprise["id"])
     return {
         "entreprise_id": entreprise["id"],
         "nom": entreprise["nom"],
@@ -81,6 +113,8 @@ def dossier(c: sqlite3.Connection, entreprise: sqlite3.Row) -> dict:
         ],
         "texte": texte_final(email["corps"], None, False, signature),
         "liens_linkedin": [{"libelle": x, "url": url} for x, url in contacts.liens_linkedin(entreprise["nom"], [])],
+        "cv": None if cv is None else "adapte" if cv[1] else "profil",
+        "lettre": lettre_a_joindre(c, entreprise["id"]) is not None,
     }
 
 
@@ -125,3 +159,32 @@ def ecarter(selection: Selection) -> None:
     """« Pas pour moi » : ces entreprises sortent de la file et ne seront plus proposées."""
     with ouvrir_base() as c:
         bd.ecarter_entreprises(c, selection.entreprise_ids)
+
+
+@router.get("/entreprises/{entreprise_id}/cv", response_class=FileResponse)
+def telecharger_cv(entreprise_id: str) -> FileResponse:
+    """Le CV à joindre, en PDF : adapté à l'entreprise s'il existe, sinon celui du profil."""
+    with ouvrir_base() as c:
+        entreprise = bd.entreprise_par_id(c, entreprise_id)
+        if entreprise is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Entreprise inconnue.")
+        cv = cv_a_joindre(c, entreprise_id)
+    if cv is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Aucun CV à joindre : importe ton CV dans Profil.")
+    # « Crombez_Zayd_CV_Qantev.pdf » : le nom du fichier que l'entreprise recevra
+    nom = cv_adapte.nom_fichier(PREFIXE_ENTREPRISE + entreprise_id, entreprise["nom"])
+    return FileResponse(cv[0], media_type="application/pdf", filename=nom)
+
+
+@router.get("/entreprises/{entreprise_id}/lettre", response_class=FileResponse)
+def telecharger_lettre(entreprise_id: str) -> FileResponse:
+    """La lettre de motivation rédigée pour l'entreprise, en PDF."""
+    with ouvrir_base() as c:
+        entreprise = bd.entreprise_par_id(c, entreprise_id)
+        if entreprise is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Entreprise inconnue.")
+        chemin = lettre_a_joindre(c, entreprise_id)
+    if chemin is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Aucune lettre rédigée pour cette entreprise.")
+    nom = lettre.nom_fichier(PREFIXE_ENTREPRISE + entreprise_id, entreprise["nom"])
+    return FileResponse(chemin, media_type="application/pdf", filename=nom)
