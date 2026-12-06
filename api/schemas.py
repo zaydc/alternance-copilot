@@ -54,3 +54,16 @@ class Notation(BaseModel):
     """Bilan du bouton « Noter » : combien d'offres Claude vient de noter."""
 
     notees: int
+
+
+class CandidatureSuivie(BaseModel):
+    """Une ligne de la page Suivi : une candidature envoyée et où elle en est."""
+
+    id: int
+    nom: str
+    canal: str
+    destinataire: str | None
+    statut: str
+    nb_relances: int
+    date_envoi: str
+    a_relancer: bool
