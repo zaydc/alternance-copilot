@@ -55,6 +55,35 @@ select {
   font-variant-numeric: tabular-nums;
 }
 
+/* Barre de navigation entre les pages */
+.navigation {
+  display: flex;
+  gap: 4px;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 16px 24px 0;
+}
+
+.navigation a {
+  padding: 6px 12px;
+  border-radius: 6px;
+  color: var(--texte-secondaire);
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    background-color 150ms,
+    color 150ms;
+}
+
+.navigation a:hover {
+  color: var(--texte);
+}
+
+.navigation a.active {
+  background: var(--bordure);
+  color: var(--texte);
+}
+
 .page {
   max-width: 1120px;
   margin: 0 auto;
