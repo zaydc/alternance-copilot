@@ -229,8 +229,10 @@ def test_fiche(client: TestClient) -> None:
     assert sans_email["entreprise"]["etat"] == "nouvelle"
     assert sans_email["dossier"] is None
     assert sans_email["candidatures"] == []
+    assert (sans_email["versions_email"], sans_email["lettre_redigee"], sans_email["cv_adapte"]) == (0, None, None)
     assert complete["entreprise"]["etat"] == "envoyée"
     assert complete["dossier"]["site_web"] == "https://envoyee.fr"
+    assert complete["versions_email"] == 1
     assert [(x["canal"], x["destinataire"]) for x in complete["candidatures"]] == [("formulaire", "site")]
     assert client.get("/api/entreprises/inconnue").status_code == 404
 

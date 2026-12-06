@@ -192,7 +192,7 @@ export interface paths {
         /**
          * Fiche
          * @description La fiche d'une entreprise : son état, les candidatures déjà envoyées et, si Claude a rédigé un email, tout
-         *     ce qu'il faut pour lui écrire (le même dossier que dans À envoyer).
+         *     ce qu'il faut pour lui écrire (le même dossier que dans À envoyer), avec la lettre et le CV adapté.
          */
         get: operations["fiche_api_entreprises__entreprise_id__get"];
         put?: never;
@@ -278,7 +278,11 @@ export interface paths {
          */
         get: operations["telecharger_cv_api_entreprises__entreprise_id__cv_get"];
         put?: never;
-        post?: never;
+        /**
+         * Adapter Cv
+         * @description « Adapter mon CV » : Claude réécrit des textes du CV, la mise en page est vérifiée, puis le PDF créé.
+         */
+        post: operations["adapter_cv_api_entreprises__entreprise_id__cv_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -298,7 +302,12 @@ export interface paths {
          */
         get: operations["telecharger_lettre_api_entreprises__entreprise_id__lettre_get"];
         put?: never;
-        post?: never;
+        /**
+         * Rediger Lettre
+         * @description « Rédiger la lettre » : une lettre d'une page, en PDF. Chaque appel en crée une nouvelle version, que
+         *     GET /entreprises/{id}/lettre sert ensuite.
+         */
+        post: operations["rediger_lettre_api_entreprises__entreprise_id__lettre_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -389,6 +398,27 @@ export interface paths {
          *     travaille déjà : un verrou empêche deux processus de préparer en même temps.
          */
         post: operations["reprendre_api_preparation_reprise_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entreprises/{entreprise_id}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refaire Email
+         * @description « Refaire l'email » : nouvelle recherche sur l'entreprise et nouvel email, par exemple si Claude s'est trompé
+         *     d'entreprise. Le CV adapté et la lettre ne changent pas.
+         */
+        post: operations["refaire_email_api_entreprises__entreprise_id__email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -498,6 +528,20 @@ export interface components {
             relance: components["schemas"]["RelanceEnAttente"] | null;
         };
         /**
+         * Changement
+         * @description Un texte du CV réécrit par Claude, et pourquoi.
+         */
+        Changement: {
+            /** Section */
+            section: string;
+            /** Avant */
+            avant: string;
+            /** Apres */
+            apres: string;
+            /** Pourquoi */
+            pourquoi: string;
+        };
+        /**
          * ChangementStatut
          * @description Corps de PATCH /api/candidatures/{id} : le nouveau statut choisi dans le tableau.
          */
@@ -523,6 +567,27 @@ export interface components {
              * @description Candidatures sans réponse dont la relance est due
              */
             a_relancer: number;
+        };
+        /**
+         * CvAdapte
+         * @description Le dernier CV adapté par Claude à l'entreprise.
+         */
+        CvAdapte: {
+            /** Changements */
+            changements: components["schemas"]["Changement"][];
+            /**
+             * Alertes
+             * @description Ce que la vérification a refusé ou annulé, à relire
+             */
+            alertes: string[];
+            /** Conseil */
+            conseil: string | null;
+            /** Date */
+            date: string;
+            /** Versions */
+            versions: number;
+            /** Pdf */
+            pdf: boolean;
         };
         /**
          * DemandePreparation
@@ -660,7 +725,7 @@ export interface components {
         };
         /**
          * Fiche
-         * @description La fiche d'une entreprise : où elle en est, et de quoi lui écrire.
+         * @description La fiche d'une entreprise : où elle en est, de quoi lui écrire, et les documents que Claude a rédigés.
          */
         Fiche: {
             entreprise: components["schemas"]["Entreprise"];
@@ -673,11 +738,45 @@ export interface components {
             candidatures: components["schemas"]["CandidatureEnvoyee"][];
             /** @description De quoi lui écrire, si Claude a rédigé un email */
             dossier: components["schemas"]["Dossier"] | null;
+            /**
+             * Versions Email
+             * @description Nombre d'emails rédigés : « Refaire l'email » en ajoute un
+             */
+            versions_email: number;
+            lettre_redigee: components["schemas"]["LettreRedigee"] | null;
+            cv_adapte: components["schemas"]["CvAdapte"] | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * LettreRedigee
+         * @description La dernière lettre de motivation rédigée par Claude pour l'entreprise.
+         */
+        LettreRedigee: {
+            /** Objet */
+            objet: string;
+            /** Paragraphes */
+            paragraphes: string[];
+            /** Date */
+            date: string;
+            /**
+             * Versions
+             * @description Nombre de lettres rédigées pour cette entreprise
+             */
+            versions: number;
+            /**
+             * Pdf
+             * @description Le PDF est retrouvé dans data/ : on peut le télécharger
+             */
+            pdf: boolean;
+            /**
+             * Alerte
+             * @description Juste après la rédaction : la lettre déborde d'une page
+             */
+            alerte?: string | null;
         };
         /** Lien */
         Lien: {
@@ -1192,6 +1291,37 @@ export interface operations {
             };
         };
     };
+    adapter_cv_api_entreprises__entreprise_id__cv_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entreprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvAdapte"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     telecharger_lettre_api_entreprises__entreprise_id__lettre_get: {
         parameters: {
             query?: never;
@@ -1209,6 +1339,37 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rediger_lettre_api_entreprises__entreprise_id__lettre_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entreprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LettreRedigee"];
+                };
             };
             /** @description Validation Error */
             422: {
@@ -1352,6 +1513,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EtatPreparation"];
+                };
+            };
+        };
+    };
+    refaire_email_api_entreprises__entreprise_id__email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entreprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Dossier"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

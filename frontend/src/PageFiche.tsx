@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { DetailDossier, type Canal } from './DetailDossier'
 import { effectif } from './format'
+import Outils from './Outils'
 import type { components } from './schema-api'
 
 type Fiche = components['schemas']['Fiche']
@@ -48,10 +49,14 @@ export default function PageFiche() {
         return
       }
       setBilan(message)
-      setFiche(await lireFiche(entrepriseId))
+      await relire()
     } catch {
       setErreur("L'API ne répond pas.")
     }
+  }
+
+  async function relire() {
+    setFiche(await lireFiche(entrepriseId))
   }
 
   function enregistrer(canal: Canal, destinataire: string) {
@@ -176,8 +181,9 @@ export default function PageFiche() {
               {fiche.candidatures.length > 0 && (
                 <h2 className="titre-section">Écrire à un autre contact</h2>
               )}
+              {/* La clé change après un envoi ou un nouvel email : le bloc repart de zéro (destinataire vide) */}
               <DetailDossier
-                key={fiche.candidatures.length}
+                key={`${fiche.candidatures.length}-${fiche.versions_email}`}
                 dossier={fiche.dossier}
                 onEnregistrer={enregistrer}
                 onEcarter={ecarter}
@@ -185,6 +191,8 @@ export default function PageFiche() {
               />
             </>
           )}
+
+          {fiche.dossier && <Outils fiche={fiche} onTermine={relire} />}
         </>
       )}
     </main>

@@ -709,3 +709,41 @@ select {
 .fiche .detail > :first-child {
   margin-top: 0;
 }
+
+/* Les outils de la fiche : lettre, CV adapté, email refait */
+.brouillon-corps + .brouillon-corps {
+  margin-top: 10px;
+}
+
+.detail .changements {
+  padding-left: 0;
+  list-style: none;
+}
+
+.changements li {
+  padding: 12px 0;
+  border-top: 1px solid var(--bordure);
+}
+
+.changements del,
+.changements ins {
+  display: block;
+  max-width: 68ch;
+  margin: 4px 0;
+  line-height: 1.6;
+}
+
+/* Le texte retiré reste barré (style par défaut de <del>), en gris ; le nouveau, sans soulignement */
+.changements del {
+  color: var(--texte-secondaire);
+}
+
+.changements ins {
+  text-decoration: none;
+}
+
+.outil .justification,
+.outil .pieces,
+.outil > .alerte {
+  margin-top: 12px;
+}

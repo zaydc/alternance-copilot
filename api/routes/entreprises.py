@@ -69,6 +69,37 @@ def lettre_a_joindre(c: sqlite3.Connection, entreprise_id: str) -> Path | None:
     return retrouver(versions[0]["chemin_pdf"], DOSSIER_LETTRES) if versions else None
 
 
+def lettre_redigee(c: sqlite3.Connection, entreprise_id: str) -> dict | None:
+    """La dernière lettre rédigée pour l'entreprise, à relire sur sa fiche."""
+    versions = bd.lettres_adaptees(c, PREFIXE_ENTREPRISE + entreprise_id)
+    if not versions:
+        return None
+    derniere = versions[0]
+    return {
+        "objet": derniere["objet"],
+        "paragraphes": json.loads(derniere["paragraphes"]),
+        "date": derniere["date"],
+        "versions": len(versions),
+        "pdf": retrouver(derniere["chemin_pdf"], DOSSIER_LETTRES) is not None,
+    }
+
+
+def cv_redige(c: sqlite3.Connection, entreprise_id: str) -> dict | None:
+    """Le dernier CV adapté à l'entreprise : ce qui a changé, les alertes et le conseil de Claude."""
+    versions = bd.cv_adaptes(c, PREFIXE_ENTREPRISE + entreprise_id)
+    if not versions:
+        return None
+    dernier = versions[0]
+    return {
+        "changements": json.loads(dernier["changements"]),
+        "alertes": json.loads(dernier["alertes"]),
+        "conseil": dernier["conseil"],
+        "date": dernier["date"],
+        "versions": len(versions),
+        "pdf": retrouver(dernier["chemin_pdf"], DOSSIER_CV) is not None,
+    }
+
+
 def dossier(c: sqlite3.Connection, entreprise: sqlite3.Row) -> dict:
     """Tout ce qu'il faut pour candidater : le dernier email rédigé, les adresses classées, le canal conseillé."""
     email = bd.emails_entreprise(c, entreprise["id"])[0]
@@ -170,7 +201,7 @@ def lister() -> list[Entreprise]:
 @router.get("/entreprises/{entreprise_id}")
 def fiche(entreprise_id: str) -> Fiche:
     """La fiche d'une entreprise : son état, les candidatures déjà envoyées et, si Claude a rédigé un email, tout
-    ce qu'il faut pour lui écrire (le même dossier que dans À envoyer)."""
+    ce qu'il faut pour lui écrire (le même dossier que dans À envoyer), avec la lettre et le CV adapté."""
     with ouvrir_base() as c:
         # lister_entreprises calcule l'avancement (emails, candidatures, préparation) : on y cherche l'entreprise
         entreprise = next((e for e in bd.lister_entreprises(c) if e["id"] == entreprise_id), None)
@@ -181,6 +212,9 @@ def fiche(entreprise_id: str) -> Fiche:
             "erreur_preparation": entreprise["erreur_preparation"] if entreprise["preparation"] == "échec" else None,
             "candidatures": [dict(x) for x in bd.candidatures(c, entreprise_id=entreprise_id)],
             "dossier": dossier(c, entreprise) if entreprise["nb_emails"] else None,
+            "versions_email": entreprise["nb_emails"],
+            "lettre_redigee": lettre_redigee(c, entreprise_id),
+            "cv_adapte": cv_redige(c, entreprise_id),
         }
 
 

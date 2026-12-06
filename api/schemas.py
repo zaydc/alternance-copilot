@@ -161,13 +161,47 @@ class CandidatureEnvoyee(BaseModel):
     date_envoi: str
 
 
+class LettreRedigee(BaseModel):
+    """La dernière lettre de motivation rédigée par Claude pour l'entreprise."""
+
+    objet: str
+    paragraphes: list[str]
+    date: str
+    versions: int = Field(description="Nombre de lettres rédigées pour cette entreprise")
+    pdf: bool = Field(description="Le PDF est retrouvé dans data/ : on peut le télécharger")
+    alerte: str | None = Field(None, description="Juste après la rédaction : la lettre déborde d'une page")
+
+
+class Changement(BaseModel):
+    """Un texte du CV réécrit par Claude, et pourquoi."""
+
+    section: str
+    avant: str
+    apres: str
+    pourquoi: str
+
+
+class CvAdapte(BaseModel):
+    """Le dernier CV adapté par Claude à l'entreprise."""
+
+    changements: list[Changement]
+    alertes: list[str] = Field(description="Ce que la vérification a refusé ou annulé, à relire")
+    conseil: str | None
+    date: str
+    versions: int
+    pdf: bool
+
+
 class Fiche(BaseModel):
-    """La fiche d'une entreprise : où elle en est, et de quoi lui écrire."""
+    """La fiche d'une entreprise : où elle en est, de quoi lui écrire, et les documents que Claude a rédigés."""
 
     entreprise: Entreprise
     erreur_preparation: str | None = Field(description="Pourquoi la préparation par Claude a échoué")
     candidatures: list[CandidatureEnvoyee]
     dossier: Dossier | None = Field(description="De quoi lui écrire, si Claude a rédigé un email")
+    versions_email: int = Field(description="Nombre d'emails rédigés : « Refaire l'email » en ajoute un")
+    lettre_redigee: LettreRedigee | None
+    cv_adapte: CvAdapte | None
 
 
 class NouvelleCandidature(BaseModel):
