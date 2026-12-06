@@ -8,6 +8,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from src.candidat.profil import Profil
+
 
 class Sante(BaseModel):
     statut: Literal["ok"] = "ok"
@@ -337,3 +339,23 @@ class FormatDomaine(BaseModel):
 
     format: str | None = Field(description="Format des adresses : « prenom.nom »")
     adresses: int = Field(description="Nombre d'adresses connues pour ce domaine")
+
+
+# ---------------------------------------------------------------- Profil : le CV et ce qui l'accompagne
+
+
+class EtatProfil(BaseModel):
+    """Ce que Claude sait du candidat, et ce qui accompagne les candidatures."""
+
+    cv: bool = Field(description="Un CV est importé")
+    # Le modèle de src/candidat/profil.py, celui que Claude remplit : une seule définition pour l'extraction et l'API
+    profil: Profil | None = Field(description="Extrait du CV actuel ; None : pas de CV, ou CV changé depuis")
+    complements: str = Field(description="Ce que le CV ne dit pas : projet en cours, disponibilité...")
+    signature: str = Field(description="Ajoutée à la fin des emails, jamais envoyée à Claude")
+    modele_cv: bool = Field(description="Un modèle HTML est importé : le CV adapté est possible")
+
+
+class TexteLibre(BaseModel):
+    """Corps de PUT /api/profil/complements et /api/profil/signature."""
+
+    texte: str = Field(max_length=10_000)

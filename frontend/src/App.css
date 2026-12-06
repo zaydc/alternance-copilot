@@ -747,3 +747,70 @@ select {
 .outil > .alerte {
   margin-top: 12px;
 }
+
+/* Page Profil : le profil extrait à gauche, ce qui l'accompagne à droite */
+.profil-grille {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.profil-reglages {
+  display: grid;
+  gap: 16px;
+}
+
+.profil .detail {
+  position: static;
+  max-height: none;
+  overflow: visible;
+}
+
+.profil .actions {
+  margin-top: 16px;
+  padding-top: 16px;
+}
+
+/* Deux colonnes : la catégorie à gauche, ses compétences à droite, qui passent à la ligne dans leur colonne */
+.competences {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.tags-competence {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.tags-competence .tag + .tag {
+  margin-left: 0;
+}
+
+.element-profil + .element-profil {
+  margin-top: 14px;
+}
+
+.pied-profil {
+  margin-top: 24px;
+}
+
+.zone-texte {
+  display: block;
+  max-width: none;
+  min-height: 120px;
+  margin-top: 12px;
+  font: inherit;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+@media (max-width: 860px) {
+  .profil-grille {
+    grid-template-columns: 1fr;
+  }
+}

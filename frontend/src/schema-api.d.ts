@@ -548,6 +548,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/profil": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lire Profil
+         * @description Le profil extrait du CV actuel, et ce qui l'accompagne. Sans appel à Claude.
+         */
+        get: operations["lire_profil_api_profil_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profil/cv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Importer Cv
+         * @description « Importer ce CV » : le PDF remplace le CV actuel, puis Claude en extrait le profil. Le fichier est contrôlé
+         *     avant de remplacer quoi que ce soit : un mauvais fichier laisse le CV actuel intact.
+         */
+        put: operations["importer_cv_api_profil_cv_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profil/extraction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extraire Profil
+         * @description « Extraire le profil » : relance la lecture du CV par Claude, par exemple après un échec.
+         */
+        post: operations["extraire_profil_api_profil_extraction_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profil/complements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enregistrer Complements
+         * @description Ce que le CV ne dit pas encore. Envoyé à Claude avec le profil : emails, notation, lettre et CV adapté.
+         */
+        put: operations["enregistrer_complements_api_profil_complements_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profil/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Enregistrer Signature
+         * @description La signature ajoutée à la fin des emails et des relances. Jamais envoyée à Claude.
+         */
+        put: operations["enregistrer_signature_api_profil_signature_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/profil/modele": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Importer Modele
+         * @description L'export HTML du CV (Claude Design) : le CV adapté reprend exactement ce design, seuls les textes changent.
+         */
+        put: operations["importer_modele_api_profil_modele_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sante": {
         parameters: {
             query?: never;
@@ -659,6 +780,22 @@ export interface components {
              * @description Vérification : valid, accept_all, invalid, webmail ou inconnu
              */
             statut: string;
+        };
+        /** Body_importer_cv_api_profil_cv_put */
+        Body_importer_cv_api_profil_cv_put: {
+            /**
+             * Fichier
+             * Format: binary
+             */
+            fichier: string;
+        };
+        /** Body_importer_modele_api_profil_modele_put */
+        Body_importer_modele_api_profil_modele_put: {
+            /**
+             * Fichier
+             * Format: binary
+             */
+            fichier: string;
         };
         /**
          * Candidature
@@ -966,6 +1103,48 @@ export interface components {
             terminees: number;
         };
         /**
+         * EtatProfil
+         * @description Ce que Claude sait du candidat, et ce qui accompagne les candidatures.
+         */
+        EtatProfil: {
+            /**
+             * Cv
+             * @description Un CV est importé
+             */
+            cv: boolean;
+            /** @description Extrait du CV actuel ; None : pas de CV, ou CV changé depuis */
+            profil: components["schemas"]["Profil"] | null;
+            /**
+             * Complements
+             * @description Ce que le CV ne dit pas : projet en cours, disponibilité...
+             */
+            complements: string;
+            /**
+             * Signature
+             * @description Ajoutée à la fin des emails, jamais envoyée à Claude
+             */
+            signature: string;
+            /**
+             * Modele Cv
+             * @description Un modèle HTML est importé : le CV adapté est possible
+             */
+            modele_cv: boolean;
+        };
+        /** Experience */
+        Experience: {
+            /** Poste */
+            poste: string;
+            /** Entreprise */
+            entreprise: string;
+            /** Periode */
+            periode: string;
+            /**
+             * Realisations
+             * @description Réalisations concrètes, avec les chiffres du CV
+             */
+            realisations: string[];
+        };
+        /**
          * Fiche
          * @description La fiche d'une entreprise : où elle en est, de quoi lui écrire, et les documents que Claude a rédigés.
          */
@@ -1113,6 +1292,58 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** Profil */
+        Profil: {
+            /**
+             * Titre Recherche
+             * @description Poste recherché, ex. : Développeur full stack (alternance)
+             */
+            titre_recherche: string;
+            /** Formation */
+            formation: string;
+            /**
+             * Niveau Diplome
+             * @description Niveau européen visé : 5 = Bac+2, 6 = Bac+3, 7 = Bac+5
+             */
+            niveau_diplome: number;
+            /** Rythme Alternance */
+            rythme_alternance: string | null;
+            /**
+             * Competences
+             * @description Compétences techniques regroupées par catégorie
+             */
+            competences: {
+                [key: string]: string[];
+            };
+            /** Experiences */
+            experiences: components["schemas"]["Experience"][];
+            /** Projets */
+            projets: components["schemas"]["Projet"][];
+            /** Langues */
+            langues: string[];
+            /**
+             * Points Forts
+             * @description Arguments différenciants à mettre en avant dans une candidature
+             */
+            points_forts: string[];
+        };
+        /** Projet */
+        Projet: {
+            /** Nom */
+            nom: string;
+            /**
+             * Contexte
+             * @description Ex. : projet universitaire en équipe, projet personnel
+             */
+            contexte: string;
+            /** Technologies */
+            technologies: string[];
+            /**
+             * Resultat
+             * @description Résultat mesurable si le CV en donne un
+             */
+            resultat: string;
+        };
         /** QuotaHunter */
         QuotaHunter: {
             /** Recherches */
@@ -1191,6 +1422,14 @@ export interface components {
         Selection: {
             /** Entreprise Ids */
             entreprise_ids: string[];
+        };
+        /**
+         * TexteLibre
+         * @description Corps de PUT /api/profil/complements et /api/profil/signature.
+         */
+        TexteLibre: {
+            /** Texte */
+            texte: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -2030,6 +2269,178 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Recommandation"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lire_profil_api_profil_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EtatProfil"];
+                };
+            };
+        };
+    };
+    importer_cv_api_profil_cv_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_importer_cv_api_profil_cv_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EtatProfil"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    extraire_profil_api_profil_extraction_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EtatProfil"];
+                };
+            };
+        };
+    };
+    enregistrer_complements_api_profil_complements_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TexteLibre"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EtatProfil"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enregistrer_signature_api_profil_signature_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TexteLibre"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EtatProfil"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    importer_modele_api_profil_modele_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_importer_modele_api_profil_modele_put"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EtatProfil"];
                 };
             };
             /** @description Validation Error */
