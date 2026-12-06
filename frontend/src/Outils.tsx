@@ -1,6 +1,8 @@
-// Les outils de la fiche : Claude rédige la lettre, adapte le CV ou refait l'email.
+// Les outils de la fiche : les contacts de l'entreprise, et Claude qui rédige la lettre, adapte le CV ou
+// refait l'email.
 // Chaque requête dure le temps du travail de Claude (20 s à 2 min) : la page attend la réponse
 import { useState } from 'react'
+import Contacts from './Contacts'
 import type { components } from './schema-api'
 
 type Fiche = components['schemas']['Fiche']
@@ -9,6 +11,7 @@ type CvAdapte = components['schemas']['CvAdapte']
 
 // Un outil ouvert à la fois, comme les vues de la page Entreprises
 const OUTILS = {
+  contacts: 'Contacts',
   lettre: 'Lettre',
   cv: 'CV adapté',
   email: "Refaire l'email",
@@ -27,7 +30,10 @@ export default function Outils({
   // Relire la fiche : le nouveau document s'affiche, et le message préparé change après « Refaire l'email »
   onTermine: () => Promise<void>
 }) {
-  const [outil, setOutil] = useState<Outil | null>(null)
+  // Ni adresse ni site trouvés : les contacts sont ouverts d'office, c'est par là qu'il faut commencer
+  const [outil, setOutil] = useState<Outil | null>(
+    fiche.dossier?.canal === 'contact' ? 'contacts' : null,
+  )
   // Ce que Claude est en train de faire : affiché pendant l'attente, et tous les boutons sont désactivés
   const [enCours, setEnCours] = useState<string | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
@@ -81,6 +87,7 @@ export default function Outils({
       {(enCours ?? bilan) && <output className="alerte">{enCours ?? bilan}</output>}
       {outil && (
         <div className="detail outil">
+          {outil === 'contacts' && <Contacts entrepriseId={id} onChange={onTermine} />}
           {outil === 'lettre' && (
             <Lettre
               entrepriseId={id}

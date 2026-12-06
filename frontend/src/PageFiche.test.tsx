@@ -310,3 +310,33 @@ test('pas encore préparée : pas d’outils', async () => {
   expect(await screen.findByRole('button', { name: 'Préparer avec Claude' })).toBeInTheDocument()
   expect(screen.queryByRole('region', { name: 'Outils' })).not.toBeInTheDocument()
 })
+
+test('ni adresse ni site trouvés : les contacts sont ouverts d’office', async () => {
+  const sansDirigeant = {
+    dirigeants: [],
+    registre_injoignable: false,
+    publiees: [],
+    trouvees: [],
+    recommandation: null,
+    domaine: null,
+    format: null,
+    annuaire: null,
+    telephone: null,
+    liens_linkedin: [],
+  }
+  simulerApi({
+    'GET /api/entreprises/a': [
+      { corps: fiche(PRETE, { dossier: dossier({ canal: 'contact' }), versions_email: 1 }) },
+    ],
+    'GET /api/entreprises/a/contacts': [{ corps: sansDirigeant }],
+    'GET /api/quotas': [{ corps: { hunter: null, prospeo: null } }],
+  })
+
+  afficher()
+
+  expect(await screen.findByRole('button', { name: 'Contacts' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  expect(await screen.findByText('Aucun dirigeant personne physique trouvé.')).toBeInTheDocument()
+})

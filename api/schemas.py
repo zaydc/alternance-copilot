@@ -232,3 +232,108 @@ class EtatPreparation(BaseModel):
     terminees: int = Field(
         description="Préparations finies, prêtes ou en échec : quand ce nombre change, la file À envoyer a bougé"
     )
+
+
+# ---------------------------------------------------------------- Contacts : qui écrire dans l'entreprise
+
+
+class Dirigeant(BaseModel):
+    """Un dirigeant déclaré au registre national des entreprises."""
+
+    prenom: str = Field(description="Premier prénom : celui que Hunter et Prospeo attendent")
+    nom: str
+    qualite: str = Field(description="Président, directeur général...")
+
+
+class AdressePubliee(BaseModel):
+    """Une adresse publiée par l'entreprise, trouvée par Claude."""
+
+    adresse: str
+    usage: str | None
+    verifiee: bool | None = Field(description="Présente sur la page source ; None : page inaccessible")
+    source: str | None
+
+
+class AdresseTrouvee(BaseModel):
+    """Une adresse trouvée par Hunter ou Prospeo, ou déduite du format de l'entreprise."""
+
+    email: str
+    score: int = Field(description="Confiance, sur 100")
+    poste: str = Field(description="« Prénom Nom · poste », quand ils sont connus")
+    statut: str = Field(description="Vérification : valid, accept_all, invalid, webmail ou inconnu")
+
+
+class Recommandation(BaseModel):
+    """Parmi les adresses trouvées, celle que Claude conseille d'écrire en premier."""
+
+    email: str
+    raison: str
+
+
+class Lien(BaseModel):
+    libelle: str
+    url: str
+
+
+class Contacts(BaseModel):
+    """Tout ce que l'on sait des personnes à contacter dans une entreprise."""
+
+    dirigeants: list[Dirigeant]
+    registre_injoignable: bool = Field(description="L'API du registre national n'a pas répondu")
+    publiees: list[AdressePubliee]
+    trouvees: list[AdresseTrouvee]
+    recommandation: Recommandation | None
+    domaine: str | None = Field(description="Domaine des adresses, déduit du site ou d'une adresse connue")
+    format: str | None = Field(description="Format des adresses, s'il est connu : « prenom.nom »")
+    annuaire: str | None = Field(description="Sa page sur annuaire-entreprises.data.gouv.fr")
+    telephone: str | None
+    liens_linkedin: list[Lien] = Field(description="Recherches LinkedIn préremplies, dirigeants compris")
+
+
+class QuotaHunter(BaseModel):
+    recherches: int
+    verifications: int
+
+
+class QuotaProspeo(BaseModel):
+    credits: int
+
+
+class Quotas(BaseModel):
+    """Crédits restants ce mois-ci ; None : service non configuré (pas de clé dans .env) ou injoignable."""
+
+    hunter: QuotaHunter | None
+    prospeo: QuotaProspeo | None
+
+
+# Un domaine : lettres, chiffres, points et tirets, puis une extension (« exemple.fr »)
+MOTIF_DOMAINE = r"^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$"
+
+
+class RechercheDomaine(BaseModel):
+    """Corps de POST /api/entreprises/{id}/contacts/domaine."""
+
+    domaine: str = Field(pattern=MOTIF_DOMAINE)
+
+
+class RecherchePersonne(BaseModel):
+    """Corps des recherches nominatives : l'adresse d'une personne, sur le domaine de l'entreprise."""
+
+    domaine: str = Field(pattern=MOTIF_DOMAINE)
+    prenom: str = Field(min_length=1)
+    nom: str = Field(min_length=1)
+
+
+class AdresseCherchee(BaseModel):
+    """Le résultat d'une recherche nominative."""
+
+    adresse: str | None = Field(description="None : rien trouvé, et aucun crédit consommé")
+    fournisseur: Literal["Hunter", "Prospeo"]
+    statut: str | None = Field(None, description="Vérification de l'adresse déduite : invalid = à ne pas utiliser")
+
+
+class FormatDomaine(BaseModel):
+    """Le résultat d'une recherche sur tout le domaine."""
+
+    format: str | None = Field(description="Format des adresses : « prenom.nom »")
+    adresses: int = Field(description="Nombre d'adresses connues pour ce domaine")

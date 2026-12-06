@@ -42,7 +42,9 @@ def test_a_envoyer(client: TestClient) -> None:
     reponse = client.get("/api/a-envoyer")
 
     assert reponse.status_code == 200
-    dossiers = reponse.json()
+    # La base est partagée par tous les fichiers de tests : on ne regarde que les entreprises de ce test
+    mes_entreprises = {"Publiee", "Carrieres", "Sans site", "Pas preparee", "Ecartee"}
+    dossiers = [d for d in reponse.json() if d["nom"] in mes_entreprises]
     # Le canal le plus rapide d'abord, même pour une entreprise plus lointaine ; ni l'écartée ni la non préparée
     assert [(d["nom"], d["canal"]) for d in dossiers] == [
         ("Publiee", "email"),

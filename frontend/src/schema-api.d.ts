@@ -425,6 +425,129 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/quotas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quotas
+         * @description Crédits restants ce mois-ci chez Hunter et Prospeo (les lire ne coûte rien).
+         */
+        get: operations["quotas_api_quotas_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entreprises/{entreprise_id}/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lire Contacts
+         * @description Tout ce que l'on sait des personnes à contacter. Rien n'est payant ici : le registre national est gratuit,
+         *     et les adresses trouvées viennent des recherches déjà faites.
+         */
+        get: operations["lire_contacts_api_entreprises__entreprise_id__contacts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entreprises/{entreprise_id}/contacts/personne": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chercher Personne
+         * @description L'adresse d'une personne : par Hunter tant qu'il lui reste des recherches, sinon par Prospeo. Un crédit
+         *     seulement si une adresse est trouvée ; une recherche déjà faite est relue en base, sans crédit.
+         */
+        post: operations["chercher_personne_api_entreprises__entreprise_id__contacts_personne_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entreprises/{entreprise_id}/contacts/domaine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Chercher Domaine
+         * @description Toutes les adresses connues de Hunter pour ce domaine, et le format habituel des adresses (1 crédit).
+         */
+        post: operations["chercher_domaine_api_entreprises__entreprise_id__contacts_domaine_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entreprises/{entreprise_id}/contacts/deduction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deduire
+         * @description Le format connu de l'entreprise appliqué à un nom (« prenom.nom@… »), puis vérifié : une vérification, pas de
+         *     recherche. L'adresse est gardée même invalide, pour ne pas la vérifier deux fois ; la page prévient.
+         */
+        post: operations["deduire_api_entreprises__entreprise_id__contacts_deduction_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entreprises/{entreprise_id}/contacts/recommandation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recommander
+         * @description « Qui contacter en priorité ? » : Claude compare les adresses trouvées (effort bas, sur le quota).
+         */
+        post: operations["recommander_api_entreprises__entreprise_id__contacts_recommandation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sante": {
         parameters: {
             query?: never;
@@ -475,6 +598,67 @@ export interface components {
              * @description Le message prêt à partir vers cette adresse : salutation, mention RGPD, signature
              */
             texte: string;
+        };
+        /**
+         * AdresseCherchee
+         * @description Le résultat d'une recherche nominative.
+         */
+        AdresseCherchee: {
+            /**
+             * Adresse
+             * @description None : rien trouvé, et aucun crédit consommé
+             */
+            adresse: string | null;
+            /**
+             * Fournisseur
+             * @enum {string}
+             */
+            fournisseur: "Hunter" | "Prospeo";
+            /**
+             * Statut
+             * @description Vérification de l'adresse déduite : invalid = à ne pas utiliser
+             */
+            statut?: string | null;
+        };
+        /**
+         * AdressePubliee
+         * @description Une adresse publiée par l'entreprise, trouvée par Claude.
+         */
+        AdressePubliee: {
+            /** Adresse */
+            adresse: string;
+            /** Usage */
+            usage: string | null;
+            /**
+             * Verifiee
+             * @description Présente sur la page source ; None : page inaccessible
+             */
+            verifiee: boolean | null;
+            /** Source */
+            source: string | null;
+        };
+        /**
+         * AdresseTrouvee
+         * @description Une adresse trouvée par Hunter ou Prospeo, ou déduite du format de l'entreprise.
+         */
+        AdresseTrouvee: {
+            /** Email */
+            email: string;
+            /**
+             * Score
+             * @description Confiance, sur 100
+             */
+            score: number;
+            /**
+             * Poste
+             * @description « Prénom Nom · poste », quand ils sont connus
+             */
+            poste: string;
+            /**
+             * Statut
+             * @description Vérification : valid, accept_all, invalid, webmail ou inconnu
+             */
+            statut: string;
         };
         /**
          * Candidature
@@ -569,6 +753,46 @@ export interface components {
             a_relancer: number;
         };
         /**
+         * Contacts
+         * @description Tout ce que l'on sait des personnes à contacter dans une entreprise.
+         */
+        Contacts: {
+            /** Dirigeants */
+            dirigeants: components["schemas"]["Dirigeant"][];
+            /**
+             * Registre Injoignable
+             * @description L'API du registre national n'a pas répondu
+             */
+            registre_injoignable: boolean;
+            /** Publiees */
+            publiees: components["schemas"]["AdressePubliee"][];
+            /** Trouvees */
+            trouvees: components["schemas"]["AdresseTrouvee"][];
+            recommandation: components["schemas"]["Recommandation"] | null;
+            /**
+             * Domaine
+             * @description Domaine des adresses, déduit du site ou d'une adresse connue
+             */
+            domaine: string | null;
+            /**
+             * Format
+             * @description Format des adresses, s'il est connu : « prenom.nom »
+             */
+            format: string | null;
+            /**
+             * Annuaire
+             * @description Sa page sur annuaire-entreprises.data.gouv.fr
+             */
+            annuaire: string | null;
+            /** Telephone */
+            telephone: string | null;
+            /**
+             * Liens Linkedin
+             * @description Recherches LinkedIn préremplies, dirigeants compris
+             */
+            liens_linkedin: components["schemas"]["Lien"][];
+        };
+        /**
          * CvAdapte
          * @description Le dernier CV adapté par Claude à l'entreprise.
          */
@@ -599,6 +823,24 @@ export interface components {
              * @description Chaque préparation prend ≈ 1 min 30 de travail à Claude
              */
             nombre: number;
+        };
+        /**
+         * Dirigeant
+         * @description Un dirigeant déclaré au registre national des entreprises.
+         */
+        Dirigeant: {
+            /**
+             * Prenom
+             * @description Premier prénom : celui que Hunter et Prospeo attendent
+             */
+            prenom: string;
+            /** Nom */
+            nom: string;
+            /**
+             * Qualite
+             * @description Président, directeur général...
+             */
+            qualite: string;
         };
         /**
          * Dossier
@@ -746,6 +988,22 @@ export interface components {
             lettre_redigee: components["schemas"]["LettreRedigee"] | null;
             cv_adapte: components["schemas"]["CvAdapte"] | null;
         };
+        /**
+         * FormatDomaine
+         * @description Le résultat d'une recherche sur tout le domaine.
+         */
+        FormatDomaine: {
+            /**
+             * Format
+             * @description Format des adresses : « prenom.nom »
+             */
+            format: string | null;
+            /**
+             * Adresses
+             * @description Nombre d'adresses connues pour ce domaine
+             */
+            adresses: number;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -854,6 +1112,56 @@ export interface components {
             titre: string;
             /** Url */
             url: string;
+        };
+        /** QuotaHunter */
+        QuotaHunter: {
+            /** Recherches */
+            recherches: number;
+            /** Verifications */
+            verifications: number;
+        };
+        /** QuotaProspeo */
+        QuotaProspeo: {
+            /** Credits */
+            credits: number;
+        };
+        /**
+         * Quotas
+         * @description Crédits restants ce mois-ci ; None : service non configuré (pas de clé dans .env) ou injoignable.
+         */
+        Quotas: {
+            hunter: components["schemas"]["QuotaHunter"] | null;
+            prospeo: components["schemas"]["QuotaProspeo"] | null;
+        };
+        /**
+         * RechercheDomaine
+         * @description Corps de POST /api/entreprises/{id}/contacts/domaine.
+         */
+        RechercheDomaine: {
+            /** Domaine */
+            domaine: string;
+        };
+        /**
+         * RecherchePersonne
+         * @description Corps des recherches nominatives : l'adresse d'une personne, sur le domaine de l'entreprise.
+         */
+        RecherchePersonne: {
+            /** Domaine */
+            domaine: string;
+            /** Prenom */
+            prenom: string;
+            /** Nom */
+            nom: string;
+        };
+        /**
+         * Recommandation
+         * @description Parmi les adresses trouvées, celle que Claude conseille d'écrire en premier.
+         */
+        Recommandation: {
+            /** Email */
+            email: string;
+            /** Raison */
+            raison: string;
         };
         /**
          * RelanceEnAttente
@@ -1535,6 +1843,193 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Dossier"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    quotas_api_quotas_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quotas"];
+                };
+            };
+        };
+    };
+    lire_contacts_api_entreprises__entreprise_id__contacts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entreprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contacts"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chercher_personne_api_entreprises__entreprise_id__contacts_personne_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entreprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecherchePersonne"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdresseCherchee"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chercher_domaine_api_entreprises__entreprise_id__contacts_domaine_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entreprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RechercheDomaine"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FormatDomaine"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deduire_api_entreprises__entreprise_id__contacts_deduction_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entreprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecherchePersonne"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdresseCherchee"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recommander_api_entreprises__entreprise_id__contacts_recommandation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entreprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recommandation"];
                 };
             };
             /** @description Validation Error */
