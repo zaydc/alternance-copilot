@@ -49,3 +49,39 @@ def test_a_envoyer(client: TestClient) -> None:
     ]
     assert dossiers[0]["adresses"][0]["adresse"] == "recrutement@publiee.fr"
     assert dossiers[0]["adresses"][0]["sure"] is True
+
+
+def noms_a_envoyer(client: TestClient) -> list[str]:
+    return [d["nom"] for d in client.get("/api/a-envoyer").json()]
+
+
+def test_enregistrer_candidature(client: TestClient) -> None:
+    entreprise_id = ajouter_entreprise("Postulee", 3.0, {"site_web": "https://postulee.fr"})
+    candidature = {"canal": "formulaire", "destinataire": "formulaire du site"}
+
+    reponse = client.post(f"/api/entreprises/{entreprise_id}/candidature", json=candidature)
+
+    assert reponse.status_code == 201
+    assert reponse.json()["statut"] == "envoyée"
+    # Enregistrée : elle sort de la file
+    assert "Postulee" not in noms_a_envoyer(client)
+    # Une deuxième fois au même destinataire : refusé
+    assert client.post(f"/api/entreprises/{entreprise_id}/candidature", json=candidature).status_code == 409
+
+
+def test_enregistrer_candidature_entreprise_inconnue(client: TestClient) -> None:
+    candidature = {"canal": "formulaire", "destinataire": "formulaire du site"}
+
+    reponse = client.post("/api/entreprises/inconnue/candidature", json=candidature)
+
+    assert reponse.status_code == 404
+
+
+def test_ecarter(client: TestClient) -> None:
+    ajouter_entreprise("A ecarter", 4.0, {"site_web": "https://ecarter.fr"})
+    assert "A ecarter" in noms_a_envoyer(client)
+
+    reponse = client.post("/api/entreprises/ecartees", json={"entreprise_ids": ["test-a-ecarter"]})
+
+    assert reponse.status_code == 204
+    assert "A ecarter" not in noms_a_envoyer(client)

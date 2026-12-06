@@ -55,7 +55,10 @@ test('affiche la file et la candidature choisie', async () => {
 
   fireEvent.click(screen.getByRole('button', { name: 'WYLR' }))
 
-  expect(detail).toHaveTextContent('Bonjour WYLR,')
+  // Autre candidature : React recrée le détail (key), on le relit
+  expect(screen.getByRole('region', { name: 'Candidature choisie' })).toHaveTextContent(
+    'Bonjour WYLR,',
+  )
 })
 
 test('signale une file vide une fois chargée', async () => {
@@ -64,4 +67,77 @@ test('signale une file vide une fois chargée', async () => {
   render(<PageAEnvoyer />)
 
   expect(await screen.findByText(/Rien à envoyer pour l'instant/)).toBeInTheDocument()
+})
+
+test("« J'ai postulé sur leur site » enregistre la candidature et passe à la suivante", async () => {
+  const faux = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify([
+          dossier({ entreprise_id: 'a', nom: 'QANTEV', page_carrieres: 'https://qantev.fr/jobs' }),
+          dossier({ entreprise_id: 'b', nom: 'WYLR', corps: 'Bonjour WYLR,' }),
+        ]),
+      ),
+    )
+    .mockResolvedValueOnce(
+      new Response(JSON.stringify({ id: 1, statut: 'envoyée', date_envoi: '2026-12-06' }), {
+        status: 201,
+      }),
+    )
+  vi.stubGlobal('fetch', faux)
+
+  render(<PageAEnvoyer />)
+  expect(await screen.findByRole('link', { name: 'Page carrières' })).toHaveAttribute(
+    'href',
+    'https://qantev.fr/jobs',
+  )
+  fireEvent.click(screen.getByRole('button', { name: "J'ai postulé sur leur site" }))
+
+  expect(await screen.findByText(/QANTEV : candidature enregistrée/)).toBeInTheDocument()
+  expect(screen.getAllByRole('article')).toHaveLength(1)
+  expect(screen.getByRole('region', { name: 'Candidature choisie' })).toHaveTextContent(
+    'Bonjour WYLR,',
+  )
+  expect(faux).toHaveBeenLastCalledWith('/api/entreprises/a/candidature', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ canal: 'formulaire', destinataire: 'formulaire du site' }),
+  })
+})
+
+test('« Passer » remet la candidature en fin de file', async () => {
+  const dossiers = [
+    dossier({ entreprise_id: 'a', nom: 'QANTEV' }),
+    dossier({ entreprise_id: 'b', nom: 'WYLR' }),
+    dossier({ entreprise_id: 'c', nom: 'BLUEWAY' }),
+  ]
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(dossiers))))
+
+  render(<PageAEnvoyer />)
+  await screen.findAllByRole('article')
+  fireEvent.click(screen.getByRole('button', { name: 'Passer' }))
+
+  const noms = screen.getAllByRole('article').map((carte) => carte.querySelector('h2')?.textContent)
+  expect(noms).toEqual(['WYLR', 'BLUEWAY', 'QANTEV'])
+  expect(screen.getByRole('button', { name: 'WYLR' })).toHaveAttribute('aria-current', 'true')
+})
+
+test('« Pas pour moi » écarte l’entreprise', async () => {
+  const faux = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(JSON.stringify([dossier({ entreprise_id: 'a' })])))
+    .mockResolvedValueOnce(new Response(null, { status: 204 }))
+  vi.stubGlobal('fetch', faux)
+
+  render(<PageAEnvoyer />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Pas pour moi' }))
+
+  expect(await screen.findByText(/QANTEV : écartée/)).toBeInTheDocument()
+  expect(screen.queryAllByRole('article')).toHaveLength(0)
+  expect(faux).toHaveBeenLastCalledWith('/api/entreprises/ecartees', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ entreprise_ids: ['a'] }),
+  })
 })

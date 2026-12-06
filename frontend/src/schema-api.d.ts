@@ -182,6 +182,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/entreprises/{entreprise_id}/candidature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enregistrer Candidature
+         * @description « J'ai postulé sur leur site » : la candidature entre dans le suivi, sa relance sera proposée à J+7.
+         */
+        post: operations["enregistrer_candidature_api_entreprises__entreprise_id__candidature_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/entreprises/ecartees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ecarter
+         * @description « Pas pour moi » : ces entreprises sortent de la file et ne seront plus proposées.
+         */
+        post: operations["ecarter_api_entreprises_ecartees_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sante": {
         parameters: {
             query?: never;
@@ -349,6 +389,19 @@ export interface components {
             notees: number;
         };
         /**
+         * NouvelleCandidature
+         * @description Corps de POST /api/entreprises/{id}/candidature : par où la candidature est partie, et vers qui.
+         */
+        NouvelleCandidature: {
+            /**
+             * Canal
+             * @enum {string}
+             */
+            canal: "email" | "formulaire" | "linkedin" | "offre" | "autre";
+            /** Destinataire */
+            destinataire: string;
+        };
+        /**
          * Offre
          * @description Une offre notée pour le profil actuel : une carte de la page Offres.
          */
@@ -417,6 +470,14 @@ export interface components {
              * @constant
              */
             statut: "ok";
+        };
+        /**
+         * Selection
+         * @description Corps de POST /api/entreprises/ecartees : les entreprises choisies.
+         */
+        Selection: {
+            /** Entreprise Ids */
+            entreprise_ids: string[];
         };
         /** ValidationError */
         ValidationError: {
@@ -675,6 +736,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Dossier"][];
+                };
+            };
+        };
+    };
+    enregistrer_candidature_api_entreprises__entreprise_id__candidature_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entreprise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NouvelleCandidature"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Candidature"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ecarter_api_entreprises_ecartees_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Selection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

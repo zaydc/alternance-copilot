@@ -3,10 +3,10 @@
 import json
 import sqlite3
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, status
 
 from api.base import ouvrir_base
-from api.schemas import Dossier
+from api.schemas import Candidature, Dossier, NouvelleCandidature, Selection
 from src import bd
 from src.candidatures import preparation
 from src.destinataires import contacts, hunter
@@ -63,3 +63,34 @@ def a_envoyer() -> list[Dossier]:
     with ouvrir_base() as c:
         dossiers = [dossier(c, e) for e in bd.lister_entreprises(c) if preparation.a_envoyer(e)]
     return sorted(dossiers, key=lambda d: (CANAUX.index(d["canal"]), d["distance_km"]))
+
+
+@router.post("/entreprises/{entreprise_id}/candidature", status_code=status.HTTP_201_CREATED)
+def enregistrer_candidature(entreprise_id: str, nouvelle: NouvelleCandidature) -> Candidature:
+    """« J'ai postulé sur leur site » : la candidature entre dans le suivi, sa relance sera proposée à J+7."""
+    with ouvrir_base() as c:
+        entreprise = bd.entreprise_par_id(c, entreprise_id)
+        if entreprise is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Entreprise inconnue.")
+        # On n'écrit jamais deux fois à la même personne
+        if any(x["destinataire"] == nouvelle.destinataire for x in bd.candidatures(c, entreprise_id=entreprise_id)):
+            raise HTTPException(status.HTTP_409_CONFLICT, f"Déjà enregistrée pour {nouvelle.destinataire}.")
+        emails = bd.emails_entreprise(c, entreprise_id)
+        candidature_id = bd.enregistrer_candidature(
+            c,
+            {
+                "entreprise_id": entreprise_id,
+                "email_id": emails[0]["id"] if emails else None,
+                "nom": entreprise["nom"],
+                "destinataire": nouvelle.destinataire,
+                "canal": nouvelle.canal,
+            },
+        )
+        return dict(bd.candidature_par_id(c, candidature_id))
+
+
+@router.post("/entreprises/ecartees", status_code=status.HTTP_204_NO_CONTENT)
+def ecarter(selection: Selection) -> None:
+    """« Pas pour moi » : ces entreprises sortent de la file et ne seront plus proposées."""
+    with ouvrir_base() as c:
+        bd.ecarter_entreprises(c, selection.entreprise_ids)

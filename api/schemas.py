@@ -122,3 +122,16 @@ class Dossier(BaseModel):
     offres_alternance: list[OffreSite]
     sources: list[str]
     adresses: list[Adresse]
+
+
+class NouvelleCandidature(BaseModel):
+    """Corps de POST /api/entreprises/{id}/candidature : par où la candidature est partie, et vers qui."""
+
+    canal: Literal["email", "formulaire", "linkedin", "offre", "autre"]
+    destinataire: str = Field(min_length=1)
+
+
+class Selection(BaseModel):
+    """Corps de POST /api/entreprises/ecartees : les entreprises choisies."""
+
+    entreprise_ids: list[str] = Field(min_length=1)

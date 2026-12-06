@@ -15,6 +15,8 @@ export default function PageAEnvoyer() {
   const [erreur, setErreur] = useState<string | null>(null)
   const [charge, setCharge] = useState(false)
   const [choisi, setChoisi] = useState<string | null>(null)
+  const [passees, setPassees] = useState<string[]>([])
+  const [bilan, setBilan] = useState<string | null>(null)
 
   useEffect(() => {
     async function charger() {
@@ -30,8 +32,66 @@ export default function PageAEnvoyer() {
     charger().catch(() => setErreur("L'API ne répond pas."))
   }, [])
 
+  // Candidature enregistrée ou entreprise écartée : elle sort de la file, la suivante s'affiche
+  function retirer(dossier: Dossier, message: string) {
+    setDossiers((actuels) => actuels.filter((x) => x.entreprise_id !== dossier.entreprise_id))
+    setBilan(`${dossier.nom} : ${message}`)
+  }
+
+  async function postulerSurLeSite(dossier: Dossier) {
+    setErreur(null)
+    try {
+      const reponse = await fetch(`/api/entreprises/${dossier.entreprise_id}/candidature`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ canal: 'formulaire', destinataire: 'formulaire du site' }),
+      })
+      if (reponse.ok) {
+        retirer(dossier, 'candidature enregistrée, relance proposée dans 7 jours.')
+      } else {
+        setErreur((await reponse.json()).detail)
+      }
+    } catch {
+      setErreur("L'API ne répond pas.")
+    }
+  }
+
+  async function ecarter(dossier: Dossier) {
+    setErreur(null)
+    try {
+      const reponse = await fetch('/api/entreprises/ecartees', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ entreprise_ids: [dossier.entreprise_id] }),
+      })
+      // 204 : pas de corps à lire
+      if (reponse.ok) {
+        retirer(dossier, 'écartée, elle ne sera plus proposée.')
+      } else {
+        setErreur("L'entreprise n'a pas pu être écartée.")
+      }
+    } catch {
+      setErreur("L'API ne répond pas.")
+    }
+  }
+
+  // « Passer » : la candidature revient en fin de file, la première s'affiche
+  function passer(dossier: Dossier) {
+    setPassees((actuelles) => [
+      ...actuelles.filter((id) => id !== dossier.entreprise_id),
+      dossier.entreprise_id,
+    ])
+    setChoisi(null)
+  }
+
+  // Les candidatures passées en fin de file, dans l'ordre où elles ont été passées.
+  // indexOf vaut -1 pour les autres : elles restent devant, dans l'ordre de l'API (le tri est stable)
+  const file = [...dossiers].sort(
+    (a, b) => passees.indexOf(a.entreprise_id) - passees.indexOf(b.entreprise_id),
+  )
+
   // La candidature affichée à droite : celle choisie, ou la première de la file
-  const dossierChoisi = dossiers.find((dossier) => dossier.entreprise_id === choisi) ?? dossiers[0]
+  const dossierChoisi = file.find((dossier) => dossier.entreprise_id === choisi) ?? file[0]
 
   return (
     <main className="page">
@@ -43,6 +103,7 @@ export default function PageAEnvoyer() {
           {erreur}
         </p>
       )}
+      {bilan && <output className="alerte">{bilan}</output>}
       {charge && dossiers.length === 0 && (
         <p className="alerte">
           Rien à envoyer pour l'instant : aucune candidature préparée par Claude.
@@ -50,7 +111,7 @@ export default function PageAEnvoyer() {
       )}
       <div className="liste-detail">
         <div className="liste">
-          {dossiers.map((dossier) => (
+          {file.map((dossier) => (
             <CarteDossier
               key={dossier.entreprise_id}
               dossier={dossier}
@@ -59,7 +120,15 @@ export default function PageAEnvoyer() {
             />
           ))}
         </div>
-        {dossierChoisi && <DetailDossier dossier={dossierChoisi} />}
+        {dossierChoisi && (
+          <DetailDossier
+            key={dossierChoisi.entreprise_id}
+            dossier={dossierChoisi}
+            onPostule={() => postulerSurLeSite(dossierChoisi)}
+            onPasser={() => passer(dossierChoisi)}
+            onEcarter={() => ecarter(dossierChoisi)}
+          />
+        )}
       </div>
     </main>
   )
@@ -90,7 +159,25 @@ function CarteDossier({
   )
 }
 
-function DetailDossier({ dossier }: { dossier: Dossier }) {
+function DetailDossier({
+  dossier,
+  onPostule,
+  onPasser,
+  onEcarter,
+}: {
+  dossier: Dossier
+  onPostule: () => void
+  onPasser: () => void
+  onEcarter: () => void
+}) {
+  const [copie, setCopie] = useState(false)
+  const site = dossier.page_carrieres ?? dossier.site_web
+
+  async function copier() {
+    await navigator.clipboard.writeText(dossier.corps)
+    setCopie(true)
+  }
+
   return (
     <section className="detail" aria-label="Candidature choisie">
       <p className="entreprise">{dossier.secteur ?? 'Secteur inconnu'}</p>
@@ -139,6 +226,31 @@ function DetailDossier({ dossier }: { dossier: Dossier }) {
           ))}
         </p>
       )}
+      <div className="actions">
+        {dossier.canal === 'site' && (
+          <>
+            {site && (
+              <a className="bouton" href={site} target="_blank" rel="noreferrer">
+                {dossier.page_carrieres ? 'Page carrières' : "Site de l'entreprise"}
+              </a>
+            )}
+            <button type="button" className="bouton" onClick={copier}>
+              {copie ? 'Message copié' : 'Copier le message'}
+            </button>
+            <button type="button" className="bouton bouton-principal" onClick={onPostule}>
+              J'ai postulé sur leur site
+            </button>
+          </>
+        )}
+        <div className="actions-secondaires">
+          <button type="button" className="bouton" onClick={onPasser}>
+            Passer
+          </button>
+          <button type="button" className="bouton" onClick={onEcarter}>
+            Pas pour moi
+          </button>
+        </div>
+      </div>
     </section>
   )
 }
