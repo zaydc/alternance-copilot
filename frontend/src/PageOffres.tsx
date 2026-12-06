@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+import DocumentsOffre from './DocumentsOffre'
 import type { components } from './schema-api'
 
 type Offre = components['schemas']['Offre']
@@ -262,6 +263,8 @@ function DetailOffre({
           </button>
         )}
       </div>
+      {/* key : une autre offre choisie, les outils repartent de zéro (fermés, documents à relire) */}
+      <DocumentsOffre key={offre.offre_id} offreId={offre.offre_id} />
     </section>
   )
 }

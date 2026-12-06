@@ -129,9 +129,9 @@ def pdf(chemin: Path, contenu: bytes) -> Path:
 
 def test_pieces_a_joindre(client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     # Des fichiers temporaires à la place de data/ : le test ne dépend pas de mes vrais documents
-    monkeypatch.setattr("api.routes.entreprises.CHEMIN_CV", pdf(tmp_path / "cv.pdf", b"CV du profil"))
-    monkeypatch.setattr("api.routes.entreprises.DOSSIER_CV", tmp_path / "cv_adaptes")
-    monkeypatch.setattr("api.routes.entreprises.DOSSIER_LETTRES", tmp_path / "lettres")
+    monkeypatch.setattr("api.documents.CHEMIN_CV", pdf(tmp_path / "cv.pdf", b"CV du profil"))
+    monkeypatch.setattr("api.documents.DOSSIER_CV", tmp_path / "cv_adaptes")
+    monkeypatch.setattr("api.documents.DOSSIER_LETTRES", tmp_path / "lettres")
     pdf(tmp_path / "cv_adaptes" / "cv-adapte.pdf", b"CV adapte")
     pdf(tmp_path / "lettres" / "lettre.pdf", b"Lettre")
     adaptee = ajouter_entreprise("Adaptee", 3.0, {})
@@ -179,7 +179,7 @@ def test_pieces_a_joindre(client: TestClient, monkeypatch: pytest.MonkeyPatch, t
 
 
 def test_sans_cv(client: TestClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setattr("api.routes.entreprises.CHEMIN_CV", tmp_path / "absent.pdf")
+    monkeypatch.setattr("api.documents.CHEMIN_CV", tmp_path / "absent.pdf")
     entreprise_id = ajouter_entreprise("Sans CV", 5.0, {})
 
     dossier = next(d for d in client.get("/api/a-envoyer").json() if d["nom"] == "Sans CV")

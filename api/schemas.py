@@ -164,12 +164,12 @@ class CandidatureEnvoyee(BaseModel):
 
 
 class LettreRedigee(BaseModel):
-    """La dernière lettre de motivation rédigée par Claude pour l'entreprise."""
+    """La dernière lettre de motivation rédigée par Claude pour l'entreprise ou l'offre."""
 
     objet: str
     paragraphes: list[str]
     date: str
-    versions: int = Field(description="Nombre de lettres rédigées pour cette entreprise")
+    versions: int = Field(description="Nombre de lettres rédigées pour cette entreprise ou cette offre")
     pdf: bool = Field(description="Le PDF est retrouvé dans data/ : on peut le télécharger")
     alerte: str | None = Field(None, description="Juste après la rédaction : la lettre déborde d'une page")
 
@@ -184,7 +184,7 @@ class Changement(BaseModel):
 
 
 class CvAdapte(BaseModel):
-    """Le dernier CV adapté par Claude à l'entreprise."""
+    """Le dernier CV adapté par Claude à l'entreprise ou à l'offre."""
 
     changements: list[Changement]
     alertes: list[str] = Field(description="Ce que la vérification a refusé ou annulé, à relire")
@@ -192,6 +192,13 @@ class CvAdapte(BaseModel):
     date: str
     versions: int
     pdf: bool
+
+
+class DocumentsOffre(BaseModel):
+    """Ce que Claude a déjà rédigé pour une offre : à relire et à télécharger depuis son détail."""
+
+    lettre: LettreRedigee | None
+    cv: CvAdapte | None
 
 
 class Fiche(BaseModel):

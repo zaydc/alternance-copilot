@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import PageOffres from './PageOffres'
+import { simulerApi } from './simulerApi'
 
 import type { components } from './schema-api'
 
@@ -153,4 +154,29 @@ test('« Noter » lance la notation puis recharge les offres', async () => {
   expect(await screen.findByText('1 offre notée.')).toBeInTheDocument()
   expect(await screen.findByRole('article')).toHaveTextContent('Offre notée')
   expect(faux).toHaveBeenNthCalledWith(2, '/api/offres/notation', { method: 'POST' })
+})
+
+test('une autre offre choisie : ses outils repartent de zéro', async () => {
+  const offres = [
+    offre({ offre_id: 'a', titre: 'Développeur React' }),
+    offre({ offre_id: 'b', titre: 'Développeur web' }),
+  ]
+  simulerApi({
+    'GET /api/offres?jours=14': [{ corps: offres }],
+    'GET /api/offres/a/documents': [{ corps: { lettre: null, cv: null } }],
+  })
+
+  render(<PageOffres />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Lettre' }))
+  expect(
+    await screen.findByRole('button', { name: 'Rédiger la lettre de motivation' }),
+  ).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Développeur web' }))
+
+  // L'outil ouvert pour l'offre a n'est pas resté ouvert sur l'offre b
+  expect(screen.getByRole('button', { name: 'Lettre' })).toHaveAttribute('aria-pressed', 'false')
+  expect(
+    screen.queryByRole('button', { name: 'Rédiger la lettre de motivation' }),
+  ).not.toBeInTheDocument()
 })

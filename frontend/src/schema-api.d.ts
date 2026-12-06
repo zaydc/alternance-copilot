@@ -81,6 +81,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/offres/{offre_id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Documents
+         * @description La lettre et le CV adapté que Claude a déjà rédigés pour l'offre. Lus à l'ouverture d'un outil, pas avec la
+         *     liste : on ne les demande que pour l'offre qui intéresse.
+         */
+        get: operations["documents_api_offres__offre_id__documents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/offres/{offre_id}/cv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telecharger Cv
+         * @description Le CV à joindre, en PDF : adapté à l'offre s'il existe, sinon celui du profil.
+         */
+        get: operations["telecharger_cv_api_offres__offre_id__cv_get"];
+        put?: never;
+        /**
+         * Adapter Cv Offre
+         * @description « Adapter mon CV » à une offre. Une compétence demandée par l'offre et absente du CV n'est jamais ajoutée.
+         */
+        post: operations["adapter_cv_offre_api_offres__offre_id__cv_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/offres/{offre_id}/lettre": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Telecharger Lettre
+         * @description La lettre de motivation rédigée pour l'offre, en PDF.
+         */
+        get: operations["telecharger_lettre_api_offres__offre_id__lettre_get"];
+        put?: never;
+        /**
+         * Rediger Lettre Offre
+         * @description « Rédiger la lettre » depuis le détail d'une offre. GET /offres/{id}/lettre sert ensuite le PDF.
+         */
+        post: operations["rediger_lettre_offre_api_offres__offre_id__lettre_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/candidatures": {
         parameters: {
             query?: never;
@@ -280,7 +349,7 @@ export interface paths {
         put?: never;
         /**
          * Adapter Cv
-         * @description « Adapter mon CV » : Claude réécrit des textes du CV, la mise en page est vérifiée, puis le PDF créé.
+         * @description « Adapter mon CV » à l'entreprise. Chaque appel crée une nouvelle version.
          */
         post: operations["adapter_cv_api_entreprises__entreprise_id__cv_post"];
         delete?: never;
@@ -996,7 +1065,7 @@ export interface components {
         };
         /**
          * CvAdapte
-         * @description Le dernier CV adapté par Claude à l'entreprise.
+         * @description Le dernier CV adapté par Claude à l'entreprise ou à l'offre.
          */
         CvAdapte: {
             /** Changements */
@@ -1043,6 +1112,14 @@ export interface components {
              * @description Président, directeur général...
              */
             qualite: string;
+        };
+        /**
+         * DocumentsOffre
+         * @description Ce que Claude a déjà rédigé pour une offre : à relire et à télécharger depuis son détail.
+         */
+        DocumentsOffre: {
+            lettre: components["schemas"]["LettreRedigee"] | null;
+            cv: components["schemas"]["CvAdapte"] | null;
         };
         /**
          * Dossier
@@ -1316,7 +1393,7 @@ export interface components {
         };
         /**
          * LettreRedigee
-         * @description La dernière lettre de motivation rédigée par Claude pour l'entreprise.
+         * @description La dernière lettre de motivation rédigée par Claude pour l'entreprise ou l'offre.
          */
         LettreRedigee: {
             /** Objet */
@@ -1327,7 +1404,7 @@ export interface components {
             date: string;
             /**
              * Versions
-             * @description Nombre de lettres rédigées pour cette entreprise
+             * @description Nombre de lettres rédigées pour cette entreprise ou cette offre
              */
             versions: number;
             /**
@@ -1677,6 +1754,157 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Notation"];
+                };
+            };
+        };
+    };
+    documents_api_offres__offre_id__documents_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offre_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentsOffre"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    telecharger_cv_api_offres__offre_id__cv_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offre_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    adapter_cv_offre_api_offres__offre_id__cv_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offre_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CvAdapte"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    telecharger_lettre_api_offres__offre_id__lettre_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offre_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rediger_lettre_offre_api_offres__offre_id__lettre_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                offre_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LettreRedigee"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

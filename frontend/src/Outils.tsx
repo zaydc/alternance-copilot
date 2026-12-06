@@ -3,11 +3,10 @@
 // Chaque requête dure le temps du travail de Claude (20 s à 2 min) : la page attend la réponse
 import { useState } from 'react'
 import Contacts from './Contacts'
+import { Cv, Lettre } from './Documents'
 import type { components } from './schema-api'
 
 type Fiche = components['schemas']['Fiche']
-type LettreRedigee = components['schemas']['LettreRedigee']
-type CvAdapte = components['schemas']['CvAdapte']
 
 // Un outil ouvert à la fois, comme les vues de la page Entreprises
 const OUTILS = {
@@ -17,10 +16,6 @@ const OUTILS = {
   email: "Refaire l'email",
 } as const
 type Outil = keyof typeof OUTILS
-
-function date(iso: string) {
-  return new Date(iso).toLocaleDateString('fr-FR')
-}
 
 export default function Outils({
   fiche,
@@ -90,8 +85,9 @@ export default function Outils({
           {outil === 'contacts' && <Contacts entrepriseId={id} onChange={onTermine} />}
           {outil === 'lettre' && (
             <Lettre
-              entrepriseId={id}
+              pdf={`/api/entreprises/${id}/lettre`}
               lettre={fiche.lettre_redigee}
+              presentation="Pour les formulaires qui en demandent une : une page, à partir de la même recherche que l'email."
               occupe={occupe}
               onRediger={() =>
                 lancer('lettre', 'Claude rédige la lettre (20 à 40 s).', 'Lettre rédigée.')
@@ -100,8 +96,10 @@ export default function Outils({
           )}
           {outil === 'cv' && (
             <Cv
-              entrepriseId={id}
+              pdf={`/api/entreprises/${id}/cv`}
               cv={fiche.cv_adapte}
+              presentation="Claude réécrit des textes de ton CV pour cette entreprise. La mise en page ne change pas, et une compétence que tu n'as pas confirmée n'est jamais ajoutée."
+              bouton="Adapter mon CV à cette entreprise"
               occupe={occupe}
               onAdapter={() => lancer('cv', 'Claude adapte ton CV (environ 1 min).', 'CV adapté.')}
             />
@@ -122,121 +120,6 @@ export default function Outils({
         </div>
       )}
     </section>
-  )
-}
-
-function Lettre({
-  entrepriseId,
-  lettre,
-  occupe,
-  onRediger,
-}: {
-  entrepriseId: string
-  lettre: LettreRedigee | null
-  occupe: boolean
-  onRediger: () => void
-}) {
-  return (
-    <>
-      {lettre ? (
-        <>
-          <p className="meta">
-            <span>Rédigée le {date(lettre.date)}</span>
-            {lettre.versions > 1 && <span>{lettre.versions} versions</span>}
-          </p>
-          <div className="brouillon">
-            <p className="brouillon-objet">Objet : {lettre.objet}</p>
-            {lettre.paragraphes.map((paragraphe) => (
-              <p key={paragraphe} className="brouillon-corps">
-                {paragraphe}
-              </p>
-            ))}
-          </div>
-          <Pdf
-            url={`/api/entreprises/${entrepriseId}/lettre`}
-            present={lettre.pdf}
-            nom="la lettre"
-          />
-        </>
-      ) : (
-        <p>
-          Pour les formulaires qui en demandent une : une page, à partir de la même recherche que
-          l'email.
-        </p>
-      )}
-      <div className="actions">
-        <button
-          type="button"
-          className="bouton bouton-principal"
-          disabled={occupe}
-          onClick={onRediger}
-        >
-          {lettre ? 'Regénérer la lettre' : 'Rédiger la lettre de motivation'}
-        </button>
-        <span className="meta">20 à 40 s, sur le quota de Claude</span>
-      </div>
-    </>
-  )
-}
-
-function Cv({
-  entrepriseId,
-  cv,
-  occupe,
-  onAdapter,
-}: {
-  entrepriseId: string
-  cv: CvAdapte | null
-  occupe: boolean
-  onAdapter: () => void
-}) {
-  return (
-    <>
-      {cv ? (
-        <>
-          <p className="meta">
-            <span>Adapté le {date(cv.date)}</span>
-            {cv.versions > 1 && <span>{cv.versions} versions</span>}
-          </p>
-          {cv.alertes.map((alerte) => (
-            <p key={alerte} className="alerte">
-              {alerte}
-            </p>
-          ))}
-          {cv.conseil && <p className="justification">Conseil : {cv.conseil}</p>}
-          <Pdf url={`/api/entreprises/${entrepriseId}/cv`} present={cv.pdf} nom="le CV" />
-          <h3>Ce qui a changé</h3>
-          {cv.changements.length === 0 && <p className="meta">Aucun texte modifié.</p>}
-          <ul className="changements">
-            {cv.changements.map((changement) => (
-              <li key={changement.section + changement.avant}>
-                <p className="meta">{changement.section}</p>
-                {/* <del> et <ins> : un texte retiré et un texte ajouté, au sens du HTML */}
-                <del>{changement.avant}</del>
-                <ins>{changement.apres}</ins>
-                <p className="meta">{changement.pourquoi}</p>
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : (
-        <p>
-          Claude réécrit des textes de ton CV pour cette entreprise. La mise en page ne change pas,
-          et une compétence que tu n'as pas confirmée n'est jamais ajoutée.
-        </p>
-      )}
-      <div className="actions">
-        <button
-          type="button"
-          className="bouton bouton-principal"
-          disabled={occupe}
-          onClick={onAdapter}
-        >
-          {cv ? 'Regénérer le CV' : 'Adapter mon CV à cette entreprise'}
-        </button>
-        <span className="meta">Environ 1 min, sur le quota de Claude</span>
-      </div>
-    </>
   )
 }
 
@@ -268,18 +151,5 @@ function RefaireEmail({
         <span className="meta">1 à 2 min, recherche web sur le quota de Claude</span>
       </div>
     </>
-  )
-}
-
-// Le PDF servi par l'API, ou la raison de son absence (fichier supprimé de data/ depuis)
-function Pdf({ url, present, nom }: { url: string; present: boolean; nom: string }) {
-  return present ? (
-    <div className="pieces">
-      <a className="bouton" href={url} download>
-        Télécharger le PDF
-      </a>
-    </div>
-  ) : (
-    <p className="alerte">Le fichier PDF a été supprimé : regénère {nom}.</p>
   )
 }
